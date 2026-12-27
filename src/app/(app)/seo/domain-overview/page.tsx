@@ -266,7 +266,7 @@ function Dashboard({ data, meta, range }: { data: DomainOverview; meta: ReportMe
       {data.backlinksLoaded === false ? (
         <LoadOptional
           title="Backlink profile"
-          text="Domain Rank, backlinks, referring domains, follow/nofollow split and TLDs come from DataForSEO's Backlinks API, billed separately."
+          text="Domain Rank, backlinks, referring domains and the follow/nofollow split come from DataForSEO's Backlinks API, billed separately."
           cost={0.024}
           onLoad={() => setParams({ backlinks: "1" }, { replace: true })}
         />
