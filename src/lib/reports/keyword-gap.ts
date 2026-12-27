@@ -12,9 +12,9 @@
 import { z } from "zod";
 import type { KeywordGapRow, SearchIntent } from "./types";
 
-export const GAP_SAMPLES = [200, 500, 1000] as const;
+export const GAP_SAMPLES = [100, 200, 500, 1000] as const;
 export const gapQuerySchema = z.object({
-  sample: z.coerce.number().int().refine((n) => (GAP_SAMPLES as readonly number[]).includes(n), "Invalid sample size").default(200),
+  sample: z.coerce.number().int().refine((n) => (GAP_SAMPLES as readonly number[]).includes(n), "Invalid sample size").default(100),
 });
 
 /** Pre-flight estimate in USD (uncached). Labs: $0.012 per request + $0.00012 per row. */

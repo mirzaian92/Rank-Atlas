@@ -7,7 +7,6 @@ import type { ColumnDef } from "@tanstack/react-table";
 import type { CompetitorRow, OrganicCompetitors } from "@/lib/reports/types";
 import { ReportView } from "@/components/report/report-view";
 import { Section } from "@/components/report/section";
-import { ScatterMap } from "@/components/charts/scatter-map";
 import { DataTable } from "@/components/data/data-table";
 import { ShareBar } from "@/components/data/cells";
 import { Card } from "@/components/ui/card";
@@ -39,13 +38,6 @@ function Inner() {
         ];
         return (
           <div className="space-y-4">
-            <Section title="Competitive positioning map" mock={mock} info="Horizontal: organic keywords. Vertical: estimated organic traffic (log scales). Bubble size: keywords shared with the target.">
-              <ScatterMap
-                highlight={d.domain}
-                height={340}
-                points={[{ name: d.domain, x: Math.max(1, d.target.organicKeywords), y: Math.max(1, d.target.organicEtv), z: d.target.organicKeywords }, ...competitors.slice(0, 20).map((c) => ({ name: c.domain, x: Math.max(1, c.organicKeywords), y: Math.max(1, c.organicEtv), z: c.commonKeywords }))]}
-              />
-            </Section>
             <Card className="pt-4">
               <DataTable
                 data={competitors}

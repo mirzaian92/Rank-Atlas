@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import type { KeywordOverview } from "@/lib/reports/types";
 import { ReportView } from "@/components/report/report-view";
+import { LoadOptional } from "@/components/report/load-optional";
 import { MetricCard } from "@/components/report/metric-card";
 import { Section } from "@/components/report/section";
 import { keywordMetricColumns } from "@/components/report/columns";
@@ -20,10 +21,10 @@ export default function Page() {
 }
 
 function Inner() {
-  const { market } = useSearchState();
+  const { market, get, setParams } = useSearchState();
   const cols = useMemo(() => keywordMetricColumns(market.id, { features: false }), [market.id]);
   return (
-    <ReportView<KeywordOverview> tool="keyword-overview" isEmpty={(d) => !d.keyword}>
+    <ReportView<KeywordOverview> tool="keyword-overview" extraParams={get("questions") === "1" ? { questions: "1" } : {}} keepSubject isEmpty={(d) => !d.keyword}>
       {(d, meta) => {
         const mock = meta.source === "mock";
         const k = d.keyword;
@@ -53,7 +54,9 @@ function Inner() {
                 <DataTable compact data={d.variations.slice(0, 8)} columns={cols.filter((c) => ["keyword", "searchVolume", "keywordDifficulty", "cpc"].includes((c as { accessorKey?: string }).accessorKey ?? ""))} />
               </Section>
               <Section flush title="Questions" mock={mock} actions={<Button asChild variant="outline" size="sm"><Link href={`${magic}&mode=questions`}>View all <ArrowRight /></Link></Button>}>
-                <DataTable compact data={d.questions.slice(0, 8)} columns={cols.filter((c) => ["keyword", "searchVolume", "keywordDifficulty", "cpc"].includes((c as { accessorKey?: string }).accessorKey ?? ""))} />
+                {d.questionsLoaded === false ? (
+                  <LoadOptional bare title="Questions not loaded" text="Question keywords are a separate, billed request." cost={0.013} onLoad={() => setParams({ questions: "1" }, { replace: true })} />
+                ) : <DataTable compact data={d.questions.slice(0, 8)} columns={cols.filter((c) => ["keyword", "searchVolume", "keywordDifficulty", "cpc"].includes((c as { accessorKey?: string }).accessorKey ?? ""))} />}
               </Section>
             </div>
             <Section flush title="SERP analysis" mock={mock} description="Top Google results" actions={<Button asChild variant="outline" size="sm"><Link href={`/site/serp-analysis?q=${encodeURIComponent(k.keyword)}&db=${market.id}`}>Full SERP <ArrowRight /></Link></Button>}>

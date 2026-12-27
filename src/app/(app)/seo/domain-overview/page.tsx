@@ -13,7 +13,6 @@ import { TrendChart } from "@/components/charts/trend-chart";
 import { Sparkline } from "@/components/charts/sparkline";
 import { BarList, SegmentBar } from "@/components/charts/bar-list";
 import { DonutChart } from "@/components/charts/donut-chart";
-import { ScatterMap } from "@/components/charts/scatter-map";
 import { POSITION_RAMP, SERIES } from "@/components/charts/palette";
 import { DataTable } from "@/components/data/data-table";
 import { ExportMenu } from "@/components/data/export-menu";
@@ -253,22 +252,7 @@ function Dashboard({ data, meta, range }: { data: DomainOverview; meta: ReportMe
         </Section>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Section title="Competitive positioning map" mock={mock} info="Each bubble is a domain: horizontal = organic keywords, vertical = estimated organic traffic (log scales). Bubble size = keywords shared with the analysed domain.">
-          {competitors.length ? (
-            <ScatterMap
-              highlight={data.domain}
-              points={[
-                { name: data.domain, x: Math.max(1, s.organicKeywords), y: Math.max(1, s.organicEtv), z: s.organicKeywords },
-                ...competitors.map((c) => ({ name: c.domain, x: Math.max(1, c.organicKeywords), y: Math.max(1, c.organicEtv), z: c.commonKeywords })),
-              ]}
-            />
-          ) : <EmptyState compact title="No competitors found" />}
-          <div className="mt-1 flex gap-4 text-xs text-ink-2">
-            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full" style={{ background: SERIES[1] }} />{data.domain}</span>
-            <span className="inline-flex items-center gap-1.5"><span className="size-2.5 rounded-full" style={{ background: SERIES[0] }} />Competitors</span>
-          </div>
-        </Section>
+      <div>
         <Section title="Top pages" mock={mock} info="Pages receiving the most estimated organic traffic." flush>
           {data.pagesLoaded === false ? (
             <LoadOptional bare title="Top pages not loaded" text="Loaded on request to keep lookups cheap." cost={0.013} onLoad={() => setParams({ pages: "1" }, { replace: true })} />
@@ -339,7 +323,7 @@ function Movement({ icon: Icon, label, value, tone }: { icon: React.ComponentTyp
 function BacklinkBlock({ data, mock, link, onLoadAnchors }: { data: DomainOverview; mock: boolean; link: (h: string) => string; onLoadAnchors: () => void }) {
   const bp = data.backlinkProfile;
   return (
-    <div className="grid gap-4 xl:grid-cols-3">
+    <div className="grid gap-4 xl:grid-cols-2">
       <Section
         title="Backlink profile" mock={mock}
         info="Link attributes across all live backlinks to the domain."
@@ -362,11 +346,6 @@ function BacklinkBlock({ data, mock, link, onLoadAnchors }: { data: DomainOvervi
         ) : bp?.topAnchors.length ? (
           <DataTable compact data={bp.topAnchors} columns={anchorColumns} />
         ) : <EmptyState compact title="No anchors" />}
-      </Section>
-      <Section title="Referring domains by TLD" mock={mock}>
-        {bp?.tlds.length ? (
-          <BarList items={bp.tlds.map((t) => ({ key: t.tld, label: t.tld, value: t.referringDomains }))} />
-        ) : <EmptyState compact title="No TLD data" />}
       </Section>
     </div>
   );

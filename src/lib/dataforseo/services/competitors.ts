@@ -17,7 +17,7 @@ export async function fetchOrganicCompetitors(t: LabsTarget) {
   const tool = "organic-competitors" as const;
   const [ov, comp] = await Promise.all([
     getRankOverview(t, tool),
-    dfsCall<DfsLabsItemsResult<DfsCompetitorDomainItem>>("competitorsDomain", { ...labsBase(t), limit: 100, order_by: ["intersections,desc"] }, { tool }),
+    dfsCall<DfsLabsItemsResult<DfsCompetitorDomainItem>>("competitorsDomain", { ...labsBase(t), limit: 50, order_by: ["intersections,desc"] }, { tool }),
   ]);
   const o = ov.item?.metrics?.organic;
   const targetKeywords = num(o?.count);

@@ -37,7 +37,7 @@ export default function Page() {
 
 function Inner() {
   const { get, setParams } = useSearchState();
-  const sample = (AUDIT_SAMPLES as readonly number[]).includes(Number(get("sample"))) ? Number(get("sample")) : 500;
+  const sample = (AUDIT_SAMPLES as readonly number[]).includes(Number(get("sample"))) ? Number(get("sample")) : 250;
   const { data: settings } = useSettingsSummary();
   const live = Boolean(settings?.live.enabled && settings.credentials.configured && settings.live.tools.find((t) => t.id === "backlink-audit")?.listed);
   return (
@@ -47,7 +47,7 @@ function Inner() {
       isEmpty={(d) => d.domains.length === 0}
       actions={
         <div className="flex items-center gap-2">
-          <Select value={String(sample)} onValueChange={(v) => setParams({ sample: v === "500" ? null : v }, { replace: true })}>
+          <Select value={String(sample)} onValueChange={(v) => setParams({ sample: v === "250" ? null : v }, { replace: true })}>
             <SelectTrigger className="h-8 w-[200px] text-[13px]" aria-label="Domains to analyse"><SelectValue /></SelectTrigger>
             <SelectContent>
               {AUDIT_SAMPLES.map((n) => <SelectItem key={n} value={String(n)}>Top {n.toLocaleString()} referring domains</SelectItem>)}

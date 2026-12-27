@@ -139,6 +139,8 @@ export type SerpResult = {
 };
 
 export type KeywordOverview = {
+  /** False when questions were not requested; the UI offers to load them. */
+  questionsLoaded?: boolean;
   keyword: KeywordMetrics;
   variations: KeywordMetrics[];
   questions: KeywordMetrics[];
@@ -222,6 +224,8 @@ export type ReferringDomainRow = {
 
 /** Backlink Analytics summary view (cards + charts). Tables are separate paged views. */
 export type BacklinkSummary = {
+  /** False when the monthly link history was not requested; the UI offers to load it. */
+  historyLoaded?: boolean;
   target: string;
   summary: {
     domainRank: number | null;

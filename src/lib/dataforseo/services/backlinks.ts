@@ -31,23 +31,26 @@ function filterError(e: unknown): never {
   throw e;
 }
 
-/** Backlink Analytics summary: backlinks/summary + backlinks/history (monthly). */
-export async function fetchBacklinkSummary(target: string): Promise<Live<ReturnType<typeof normalizeBacklinkSummary>>> {
+/** Backlink Analytics summary: backlinks/summary, plus backlinks/history (monthly, ≈ $0.024) only when requested. */
+export async function fetchBacklinkSummary(target: string, opts: { trend?: boolean } = {}): Promise<Live<ReturnType<typeof normalizeBacklinkSummary> & { historyLoaded: boolean }>> {
   const tool: ToolId = "backlink-analytics";
   const [sum, hist] = await Promise.allSettled([
     dfsCall<DfsBacklinksSummary>("backlinksSummary", backlinksSummaryPayload(target), { tool }),
-    dfsCall<DfsBacklinksItemsResult<DfsBacklinksHistoryItem>>("backlinksHistory", backlinksHistoryPayload(target), { tool }),
+    opts.trend
+      ? dfsCall<DfsBacklinksItemsResult<DfsBacklinksHistoryItem>>("backlinksHistory", backlinksHistoryPayload(target), { tool })
+      : Promise.resolve(null),
   ]);
   if (sum.status === "rejected") throw sum.reason;
   const notes: string[] = [];
   if (hist.status === "rejected") notes.push(`Link history unavailable: ${hist.reason instanceof Error ? hist.reason.message : "error"}`);
-  const history = hist.status === "fulfilled" ? hist.value.result[0]?.items ?? [] : [];
+  const h = hist.status === "fulfilled" ? hist.value : null;
+  const history = h?.result[0]?.items ?? [];
   return {
-    data: normalizeBacklinkSummary(target, sum.value.result[0] ?? null, history),
-    costUsd: sum.value.costUsd + (hist.status === "fulfilled" ? hist.value.costUsd : 0),
-    cached: sum.value.cached && (hist.status !== "fulfilled" || hist.value.cached),
+    data: { ...normalizeBacklinkSummary(target, sum.value.result[0] ?? null, history), historyLoaded: Boolean(opts.trend) },
+    costUsd: sum.value.costUsd + (h?.costUsd ?? 0),
+    cached: sum.value.cached && (!h || h.cached),
     notes,
-    endpoints: [ENDPOINTS.backlinksSummary.path, ENDPOINTS.backlinksHistory.path],
+    endpoints: [ENDPOINTS.backlinksSummary.path, ...(opts.trend ? [ENDPOINTS.backlinksHistory.path] : [])],
   };
 }
 

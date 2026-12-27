@@ -28,7 +28,7 @@ export function spamDistribution(scores: (number | null)[]) {
   return SPAM_RANGES.map((range, i) => ({ range, count: counts[i] }));
 }
 
-export const AUDIT_SAMPLES = [500, 1000] as const;
+export const AUDIT_SAMPLES = [100, 250, 500, 1000] as const;
 /** referring_domains ($0.024 + $0.000036/row) + bulk_spam_score ($0.024 + $0.000036/target). */
 export function estimateAuditCost(sample: number) {
   return 0.024 + 0.000036 * sample + 0.024 + 0.000036 * sample;

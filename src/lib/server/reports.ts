@@ -78,9 +78,9 @@ export const REPORTS: Record<ToolId, Handler<unknown>> = {
     notes: [ETV_NOTE],
   }),
   "keyword-overview": h({
-    schema: q(keywordSchema),
+    schema: q(keywordSchema).extend({ questions: z.enum(["0", "1"]).default("0") }),
     mock: (p) => mockKeywordOverview(p.q, p),
-    live: (p) => fetchKeywordOverview({ keyword: p.q, locationCode: p.locationCode, languageCode: p.languageCode }),
+    live: (p) => fetchKeywordOverview({ keyword: p.q, locationCode: p.locationCode, languageCode: p.languageCode }, { questions: p.questions === "1" }),
   }),
   "keyword-magic-tool": h({
     schema: q(keywordSchema).and(keywordQuerySchema),
@@ -102,7 +102,7 @@ export const REPORTS: Record<ToolId, Handler<unknown>> = {
   }),
   "position-tracking": h({ schema: q(domainSchema), mock: (p) => mockPositionTracking(p.q, p), notes: ["Position history comes only from stored daily SERP checks — no backfilled history."] }),
   "backlink-analytics": h({
-    schema: q(domainSchema).and(blQuerySchema),
+    schema: q(domainSchema).extend({ trend: z.enum(["0", "1"]).default("0") }).and(blQuerySchema),
     mock: (p) => {
       const m = mockBacklinkAnalytics(p.q, p);
       const page = <T,>(r: { rows: T[]; total: number }) => ({ domain: p.q, total: r.total, page: p.page, size: p.size, rows: r.rows });
@@ -112,7 +112,7 @@ export const REPORTS: Record<ToolId, Handler<unknown>> = {
       const { backlinks: _b, referringDomains: _d, anchors: _a, ...summary } = m;
       return summary;
     },
-    live: (p) => (p.view === "summary" ? fetchBacklinkSummary(p.q) : fetchBacklinkTable(p.q, p)),
+    live: (p) => (p.view === "summary" ? fetchBacklinkSummary(p.q, { trend: p.trend === "1" }) : fetchBacklinkTable(p.q, p)),
   }),
   "backlink-gap": h({
     schema: q(domainListSchema).and(blGapQuerySchema),
@@ -120,7 +120,7 @@ export const REPORTS: Record<ToolId, Handler<unknown>> = {
     live: (p) => fetchBacklinkGap(p.q, p),
   }),
   "backlink-audit": h({
-    schema: q(domainSchema).extend({ sample: z.coerce.number().int().refine((n) => (AUDIT_SAMPLES as readonly number[]).includes(n), "Invalid sample size").default(500) }),
+    schema: q(domainSchema).extend({ sample: z.coerce.number().int().refine((n) => (AUDIT_SAMPLES as readonly number[]).includes(n), "Invalid sample size").default(250) }),
     mock: (p) => mockBacklinkAudit(p.q, p.sample),
     live: (p) => fetchBacklinkAudit(p.q, p.sample),
     notes: ["Risk labels are heuristics based on spam score, TLD and link patterns — not a Google penalty prediction. Review before disavowing."],

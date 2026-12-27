@@ -24,7 +24,7 @@ export default function Page() {
 function Inner() {
   const { q, setParams, get, market } = useSearchState();
   const tab = (GAP_TABS as readonly string[]).includes(get("tab") ?? "") ? (get("tab") as GapTab) : "all";
-  const sample = (GAP_SAMPLES as readonly number[]).includes(Number(get("sample"))) ? Number(get("sample")) : 200;
+  const sample = (GAP_SAMPLES as readonly number[]).includes(Number(get("sample"))) ? Number(get("sample")) : 100;
   const { data: settings } = useSettingsSummary();
   const live = Boolean(settings?.live.enabled && settings.credentials.configured && settings.live.tools.find((t) => t.id === "keyword-gap")?.listed);
 
@@ -36,7 +36,7 @@ function Inner() {
         <>
           <div>
             <label className="mb-1 block text-[11.5px] font-medium text-ink-2">Sample per comparison</label>
-            <Select value={String(sample)} onValueChange={(v) => setParams({ sample: v === "200" ? null : v }, { replace: true })}>
+            <Select value={String(sample)} onValueChange={(v) => setParams({ sample: v === "100" ? null : v }, { replace: true })}>
               <SelectTrigger className="h-9 w-[150px] text-[13px]" aria-label="Sample size"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {GAP_SAMPLES.map((s) => <SelectItem key={s} value={String(s)}>Top {s.toLocaleString()} keywords</SelectItem>)}

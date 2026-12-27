@@ -6,6 +6,7 @@ import type { ReportMeta } from "@/lib/reports/envelope";
 import { PAGE_SIZES } from "@/lib/reports/ranked-query";
 import { defaultBlSort } from "@/lib/reports/backlink-query";
 import { ReportView } from "@/components/report/report-view";
+import { LoadOptional } from "@/components/report/load-optional";
 import { MetricCard } from "@/components/report/metric-card";
 import { Section } from "@/components/report/section";
 import { SourceBadge } from "@/components/report/source-badge";
@@ -104,7 +105,8 @@ function Inner() {
   return (
     <ReportView<BacklinkSummary>
       tool="backlink-analytics"
-      extraParams={{ view: "summary" }}
+      extraParams={{ view: "summary", ...(get("trend") === "1" ? { trend: "1" } : {}) }}
+      keepSubject
       isEmpty={(d) => d.summary.backlinks === 0 && d.summary.referringDomains === 0}
       actions={<DateRangeControl value={range} onChange={(v) => setParams({ range: v }, { replace: true })} />}
     >
@@ -123,22 +125,29 @@ function Inner() {
               <MetricCard mock={mock} label="Spam score" value={s.spamScore ?? "—"} info="Provider estimate (0–100) of how spammy the backlink profile looks. Higher is worse." />
             </div>
             <div className="grid gap-4 xl:grid-cols-3">
+              {d.historyLoaded === false ? (
+                <LoadOptional
+                  className="xl:col-span-2"
+                  title="Link history"
+                  text="Monthly backlinks, referring domains and new/lost domains come from a separate, billed request, so they load only when you ask."
+                  cost={0.024}
+                  onLoad={() => setParams({ trend: "1" }, { replace: true })}
+                />
+              ) : (
               <Section className="xl:col-span-2" title={metric === "backlinks" ? "Backlinks over time" : "Referring domains over time"} mock={mock} info="Monthly values from the provider's backlink history." actions={<Segmented value={metric} onChange={setMetric} options={[{ value: "referringDomains", label: "Ref. domains" }, { value: "backlinks", label: "Backlinks" }]} />}>
                 {h.length > 1 ? <TrendChart data={h} series={[{ key: metric, label: metric === "backlinks" ? "Backlinks" : "Referring domains" }]} /> : <EmptyState compact title="No history available" />}
               </Section>
+              )}
               <Section title="Link attributes" mock={mock}>
                 <SegmentBar segments={[{ label: "Follow", value: s.dofollow, color: SERIES[0] }, { label: "Nofollow", value: s.nofollow, color: "#b7d3f6" }]} />
                 {d.linkTypes.length > 0 && <div className="mt-6"><DonutChart height={150} data={d.linkTypes.map((t) => ({ name: t.type, value: t.count }))} /></div>}
               </Section>
             </div>
-            <div className="grid gap-4 xl:grid-cols-3">
-              <Section className="xl:col-span-2" title="New & lost referring domains" mock={mock}>
+            {d.historyLoaded !== false && (
+              <Section title="New & lost referring domains" mock={mock}>
                 {h.length > 1 ? <VBarChart data={h} xKey="date" isDate stacked={false} series={[{ key: "newReferringDomains", label: "New", color: SERIES[2] }, { key: "lostReferringDomains", label: "Lost", color: SERIES[7] }]} /> : <EmptyState compact title="No history available" />}
               </Section>
-              <Section title="Top-level domains" mock={mock}>
-                {d.tlds.length ? <BarList items={d.tlds.map((t) => ({ label: t.tld, value: t.referringDomains }))} /> : <EmptyState compact title="No TLD data" />}
-              </Section>
-            </div>
+            )}
             <Card>
               <Tabs value={tab} onValueChange={(v) => setParams({ tab: v }, { replace: true })}>
                 <TabsList className="px-5 pt-2">

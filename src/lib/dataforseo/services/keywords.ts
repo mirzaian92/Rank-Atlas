@@ -17,19 +17,22 @@ import { QUESTION_REGEX } from "@/lib/reports/keyword-query";
 
 /**
  * Keyword Overview — integration #3.
- * Four parallel requests (only keyword_overview is required). Estimated uncached cost ≈ $0.035.
+ * Three parallel requests (only keyword_overview is required), ≈ $0.027 uncached. Questions are a
+ * fourth request (≈ $0.013) made only when requested.
  */
-export async function fetchKeywordOverview(t: KeywordTarget): Promise<LiveResult<KeywordOverview>> {
+export async function fetchKeywordOverview(t: KeywordTarget, opts: { questions?: boolean } = {}): Promise<LiveResult<KeywordOverview>> {
   const tool = "keyword-overview" as const;
   const [overview, variations, questions, serp] = await Promise.allSettled([
     dfsCall<DfsLabsItemsResult<DfsKeywordItem>>("keywordOverview", { keywords: [t.keyword], ...loc(t), include_serp_info: true }, { tool }),
     dfsCall<DfsLabsItemsResult<DfsKeywordItem>>("keywordSuggestions", {
       keyword: t.keyword, ...loc(t), limit: 10, include_serp_info: true, order_by: ["keyword_info.search_volume,desc"],
     }, { tool }),
-    dfsCall<DfsLabsItemsResult<DfsKeywordItem>>("keywordSuggestions", {
-      keyword: t.keyword, ...loc(t), limit: 10, include_serp_info: true, order_by: ["keyword_info.search_volume,desc"],
-      filters: [["keyword", "regex", QUESTION_REGEX]],
-    }, { tool }),
+    opts.questions
+      ? dfsCall<DfsLabsItemsResult<DfsKeywordItem>>("keywordSuggestions", {
+        keyword: t.keyword, ...loc(t), limit: 10, include_serp_info: true, order_by: ["keyword_info.search_volume,desc"],
+        filters: [["keyword", "regex", QUESTION_REGEX]],
+      }, { tool })
+      : Promise.resolve(null),
     dfsCall<DfsSerpResult>("serpOrganicLiveAdvanced", { keyword: t.keyword, ...loc(t), device: "desktop", depth: 10 }, { tool }),
   ]);
   if (overview.status === "rejected") throw overview.reason;
@@ -44,8 +47,8 @@ export async function fetchKeywordOverview(t: KeywordTarget): Promise<LiveResult
   if (serp.status === "rejected") fail("SERP", serp);
   else notes.push("Domain Rank, backlinks and traffic per SERP result are not included in live SERP data yet.");
 
-  const list = (r: PromiseSettledResult<{ result: DfsLabsItemsResult<DfsKeywordItem>[] }>) =>
-    r.status === "fulfilled" ? (r.value.result[0]?.items ?? []).filter((k) => k.keyword !== t.keyword).map(normalizeKeyword) : [];
+  const list = (r: PromiseSettledResult<{ result: DfsLabsItemsResult<DfsKeywordItem>[] } | null>) =>
+    r.status === "fulfilled" && r.value ? (r.value.result[0]?.items ?? []).filter((k) => k.keyword !== t.keyword).map(normalizeKeyword) : [];
 
   const settled = [overview, variations, questions, serp];
   return {
@@ -53,10 +56,11 @@ export async function fetchKeywordOverview(t: KeywordTarget): Promise<LiveResult
       keyword: normalizeKeyword(item),
       variations: list(variations),
       questions: list(questions),
+      questionsLoaded: Boolean(opts.questions),
       serp: serp.status === "fulfilled" ? normalizeSerp(serp.value.result[0]) : [],
     },
-    costUsd: settled.reduce((s, r) => s + (r.status === "fulfilled" ? r.value.costUsd : 0), 0),
-    cached: settled.every((r) => r.status !== "fulfilled" || r.value.cached),
+    costUsd: settled.reduce((s, r) => s + (r.status === "fulfilled" && r.value ? r.value.costUsd : 0), 0),
+    cached: settled.every((r) => r.status !== "fulfilled" || !r.value || r.value.cached),
     notes,
     endpoints: [ENDPOINTS.keywordOverview.path, ENDPOINTS.keywordSuggestions.path, ENDPOINTS.serpOrganicLiveAdvanced.path],
   };
