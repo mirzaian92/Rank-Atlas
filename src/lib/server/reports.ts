@@ -52,7 +52,7 @@ export const REPORTS: Record<ToolId, Handler<unknown>> = {
     notes: [ETV_NOTE],
   }),
   "organic-research": h({
-    schema: q(domainSchema).extend({ view: z.enum(["summary", "keywords", "pages"]).default("summary") }).and(rankedQuerySchema),
+    schema: q(domainSchema).extend({ view: z.enum(["summary", "keywords", "pages"]).default("summary"), trend: z.enum(["0", "1"]).default("0") }).and(rankedQuerySchema),
     mock: (p) => {
       if (p.view === "pages") return mockOrganicPages(p.q, p, p.page, p.size);
       if (p.view === "keywords") {
@@ -65,7 +65,7 @@ export const REPORTS: Record<ToolId, Handler<unknown>> = {
       const t = { domain: p.q, locationCode: p.locationCode, languageCode: p.languageCode };
       if (p.view === "pages") return fetchOrganicPages(t, p.page, p.size);
       if (p.view === "keywords") return fetchOrganicKeywords(t, p);
-      return fetchOrganicSummary(t);
+      return fetchOrganicSummary(t, { trend: p.trend === "1" });
     },
     notes: [ETV_NOTE],
   }),

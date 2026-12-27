@@ -5,6 +5,8 @@ import type { OrganicPage, OrganicResearchSummary, PagedRows, RankedKeyword } fr
 import type { ReportMeta } from "@/lib/reports/envelope";
 import { PAGE_SIZES } from "@/lib/reports/ranked-query";
 import { ReportView } from "@/components/report/report-view";
+import { LoadOptional } from "@/components/report/load-optional";
+import { estimateHistoryCost } from "@/lib/reports/history";
 import { MetricCard } from "@/components/report/metric-card";
 import { Section } from "@/components/report/section";
 import { SourceBadge } from "@/components/report/source-badge";
@@ -34,7 +36,8 @@ function Inner() {
   return (
     <ReportView<OrganicResearchSummary>
       tool="organic-research"
-      extraParams={{ view: "summary" }}
+      extraParams={{ view: "summary", ...(get("trend") === "1" ? { trend: "1" } : {}) }}
+      keepSubject
       isEmpty={(d) => d.summary.organicKeywords === 0}
       actions={<DateRangeControl value={range} onChange={(v) => setParams({ range: v }, { replace: true })} />}
     >
@@ -51,6 +54,15 @@ function Inner() {
               <MetricCard mock={mock} label="Position changes" value={<span className="text-lg">+{fmtCompact(d.movement.isUp)} / −{fmtCompact(d.movement.isDown)}</span>} sub={`${fmtCompact(d.movement.isNew)} new · ${fmtCompact(d.movement.isLost)} lost`} info="Keywords that improved / declined, appeared or dropped out since the provider's previous update." />
             </div>
             <div className="grid gap-4 xl:grid-cols-3">
+              {d.historyLoaded === false ? (
+                <LoadOptional
+                  className="xl:col-span-2"
+                  title="Organic traffic & keywords"
+                  text="Monthly history is billed per month by DataForSEO, so it loads only when you ask. Month-over-month changes on the cards above need it too."
+                  cost={estimateHistoryCost(12) - 0.024}
+                  onLoad={() => setParams({ trend: "1" }, { replace: true })}
+                />
+              ) : (
               <Section className="xl:col-span-2" title="Organic traffic & keywords" mock={mock} info="Monthly history from the provider's historical rank data.">
                 {series.length > 1 ? (
                   <div className="grid gap-6 md:grid-cols-2">
@@ -61,6 +73,7 @@ function Inner() {
                   <p className="py-10 text-center text-sm text-ink-3">No monthly history available for this domain and market.</p>
                 )}
               </Section>
+              )}
               <Section title="Position distribution" mock={mock}>
                 <BarList colors={POSITION_RAMP} items={d.positionDistribution.map((p) => ({ key: p.bucket, label: p.bucket === "1-3" ? "Top 3" : p.bucket, value: p.count }))} />
               </Section>

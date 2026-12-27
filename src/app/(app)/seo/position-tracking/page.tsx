@@ -117,7 +117,7 @@ function NewProjectDialog({ open, onOpenChange, mode }: { open: boolean; onOpenC
   const [db, setDb] = useState(current.id);
   const [lang, setLang] = useState(language.code);
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
-  const [depth, setDepth] = useState(100);
+  const [depth, setDepth] = useState(20);
   const [keywords, setKeywords] = useState("");
   const [tags, setTags] = useState("");
   const list = splitKeywords(keywords);
@@ -217,6 +217,11 @@ function ProjectView({ id }: { id: string }) {
     mutationFn: (keywordId) => api(`/api/tracking/projects/${id}/keywords?keywordId=${keywordId}`, { method: "DELETE" }),
     onSuccess: refresh,
   });
+  const setDepth = useMutation<unknown, ApiError, number>({
+    mutationFn: (depth) => api(`/api/tracking/projects/${id}`, { method: "PATCH", body: JSON.stringify({ depth }), headers: { "Content-Type": "application/json" } }),
+    onSuccess: (_r, depth) => { toast.success(`Now checking the top ${depth} results`, { description: "Applies from the next check." }); refresh(); qc.invalidateQueries({ queryKey: ["tracking-projects"] }); },
+    onError: (e) => toast.error(e.message),
+  });
   const del = useMutation<unknown, ApiError>({
     mutationFn: () => api(`/api/tracking/projects/${id}`, { method: "DELETE" }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["tracking-projects"] }); setParams({ project: null }); toast.success("Project deleted"); },
@@ -265,7 +270,22 @@ function ProjectView({ id }: { id: string }) {
             <span className="text-brand">{d.project?.domain}</span>
             <span>{m?.flag} {m?.country} · {d.settings.languageCode.toUpperCase()}</span>
             <span className="capitalize">{d.project?.device}</span>
-            <span>Top {d.settings.depth}</span>
+            <Select
+              value={String(d.settings.depth)}
+              onValueChange={(v) => setDepth.mutate(Number(v))}
+              disabled={setDepth.isPending}
+            >
+              <SelectTrigger className="h-6 w-auto gap-1 border-none bg-transparent px-1 text-[12.5px] text-ink-3 shadow-none hover:text-ink" aria-label="Check depth" title="How many results are checked per keyword. Cost scales with depth.">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="min-w-[200px]">
+                {TRACK_DEPTHS.map((n) => (
+                  <SelectItem key={n} value={String(n)} className="whitespace-nowrap">
+                    Top {n}{d.mode === "live" ? ` · ≈ ${fmtCurrency(estimateTrackingCost(d.keywords.length, n).perMonth, 2)}/mo` : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <span>{d.settings.lastCheckedAt ? `Last check ${new Date(d.settings.lastCheckedAt).toLocaleString()}` : "Never checked"}</span>
           </div>
         </div>

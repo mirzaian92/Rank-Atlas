@@ -94,6 +94,8 @@ export type OrganicResearchSummary = {
   positionDistribution: { bucket: PositionBucket; count: number }[];
   movement: { isNew: number; isUp: number; isDown: number; isLost: number };
   history: DomainHistoryPoint[];
+  /** False when the (billed-per-month) history was not requested; the UI offers to load it. */
+  historyLoaded?: boolean;
 };
 
 export type OrganicPage = { url: string; keywords: number; etv: number; trafficShare: number };

@@ -12,7 +12,8 @@ import { getHistory, getRankOverview, labsBase, type LabsTarget } from "./labs-c
 
 /**
  * Organic Research — integration #2.
- *   summary  → domain_rank_overview + historical_rank_overview (same payloads as Domain Overview → shared cache)
+ *   summary  → domain_rank_overview, plus historical_rank_overview only when `trend` is requested
+ *              (≈ $0.08 for 12 months; same payload as Domain Overview → shared cache)
  *   keywords → ranked_keywords with server-side filters / order_by / limit / offset (one request per page)
  *   pages    → relevant_pages with limit / offset
  */
@@ -20,10 +21,11 @@ const tool = "organic-research" as const;
 
 type LiveResult<T> = { data: T; costUsd: number; cached: boolean; notes: string[]; endpoints: string[] };
 
-export async function fetchOrganicSummary(t: LabsTarget): Promise<LiveResult<OrganicResearchSummary>> {
-  const [ov, hist] = await Promise.allSettled([getRankOverview(t, tool), getHistory(t, tool)]);
+export async function fetchOrganicSummary(t: LabsTarget, opts: { trend?: boolean } = {}): Promise<LiveResult<OrganicResearchSummary>> {
+  const [ov, hist] = await Promise.allSettled([getRankOverview(t, tool), opts.trend ? getHistory(t, tool) : Promise.resolve(null)]);
   if (ov.status === "rejected") throw ov.reason;
   const notes: string[] = [];
+  const h = hist.status === "fulfilled" ? hist.value : null;
   if (hist.status === "rejected") notes.push(`Historical data unavailable: ${hist.reason instanceof Error ? hist.reason.message : "error"}`);
   const o = ov.value.item?.metrics?.organic ?? {};
   const p = ov.value.item?.metrics?.paid ?? {};
@@ -33,12 +35,13 @@ export async function fetchOrganicSummary(t: LabsTarget): Promise<LiveResult<Org
       summary: { organicKeywords: num(o.count), organicEtv: num(o.etv), organicTrafficCost: num(o.estimated_paid_traffic_cost), paidKeywords: num(p.count) },
       positionDistribution: positionBuckets(o),
       movement: { isNew: num(o.is_new), isUp: num(o.is_up), isDown: num(o.is_down), isLost: num(o.is_lost) },
-      history: hist.status === "fulfilled" ? hist.value.history : [],
+      history: h?.history ?? [],
+      historyLoaded: Boolean(opts.trend),
     },
-    costUsd: ov.value.costUsd + (hist.status === "fulfilled" ? hist.value.costUsd : 0),
-    cached: ov.value.cached && (hist.status !== "fulfilled" || hist.value.cached),
+    costUsd: ov.value.costUsd + (h?.costUsd ?? 0),
+    cached: ov.value.cached && (!h || h.cached),
     notes,
-    endpoints: [ENDPOINTS.domainRankOverview.path, ENDPOINTS.historicalRankOverview.path],
+    endpoints: [ENDPOINTS.domainRankOverview.path, ...(opts.trend ? [ENDPOINTS.historicalRankOverview.path] : [])],
   };
 }
 

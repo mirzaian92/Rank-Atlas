@@ -26,7 +26,7 @@ export const projectInput = z.object({
   locationCode: z.number().int().refine((c) => MARKETS.some((m) => m.locationCode === c), "Unsupported market"),
   languageCode: z.string().min(2).max(8),
   device: z.enum(["desktop", "mobile"]).default("desktop"),
-  depth: z.number().int().refine((d) => (TRACK_DEPTHS as readonly number[]).includes(d), "Invalid depth").default(100),
+  depth: z.number().int().refine((d) => (TRACK_DEPTHS as readonly number[]).includes(d), "Invalid depth").default(20),
   keywords: keywordList.default([]),
   tags: z.array(z.string().trim().min(1).max(30)).max(5).default([]),
 });
