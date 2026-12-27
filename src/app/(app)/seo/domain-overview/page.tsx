@@ -25,6 +25,7 @@ import { isGenericDomain } from "@/lib/reports/generic-domains";
 import { fmtCompact, fmtCurrency, fmtDate, fmtNumber, fmtPercent, isPageTarget, parseTarget, pctChange } from "@/lib/utils";
 import { estimateHistoryCost } from "@/lib/reports/history";
 import { LoadOptional } from "@/components/report/load-optional";
+import { PageKeywordsLink } from "@/components/report/page-keywords-link";
 
 export default function DomainOverviewPage() {
   return (
@@ -396,6 +397,7 @@ function pageColumns(all: DomainOverview["topPages"]): ColumnDef<DomainOverview[
     { accessorKey: "keywords", header: "Keywords", cell: ({ getValue }) => fmtCompact(getValue<number>()), meta: { align: "right" } },
     { accessorKey: "etv", header: "Est. traffic", cell: ({ getValue }) => fmtCompact(getValue<number>()), meta: { align: "right" } },
     { id: "share", header: "", cell: ({ row }) => <div className="w-24"><ShareBar value={row.original.etv} max={max} /></div>, enableSorting: false },
+    { id: "pageKeywords", header: "", cell: ({ row }) => <PageKeywordsLink url={row.original.url} />, enableSorting: false, meta: { noExport: true } },
   ];
 }
 

@@ -6,6 +6,7 @@ import type { ReportMeta } from "@/lib/reports/envelope";
 import { PAGE_SIZES } from "@/lib/reports/ranked-query";
 import { ReportView } from "@/components/report/report-view";
 import { LoadOptional } from "@/components/report/load-optional";
+import { PageKeywordsLink } from "@/components/report/page-keywords-link";
 import { estimateHistoryCost } from "@/lib/reports/history";
 import { MetricCard } from "@/components/report/metric-card";
 import { Section } from "@/components/report/section";
@@ -177,6 +178,7 @@ function PagesTable({ domain }: { domain: string }) {
     { accessorKey: "trafficShare", header: "Traffic %", enableSorting: false, cell: ({ row }) => <div className="flex items-center justify-end gap-2"><div className="w-20"><ShareBar value={row.original.etv} max={max} /></div><span className="w-14 text-right">{fmtPercent(row.original.trafficShare, 2)}</span></div>, meta: { align: "right" } },
     { accessorKey: "etv", header: "Traffic (est.) ↓", enableSorting: false, cell: ({ getValue }) => fmtNumber(getValue<number>()), meta: { align: "right", label: "Traffic (est.)" } },
     { accessorKey: "keywords", header: "Keywords", enableSorting: false, cell: ({ getValue }) => fmtNumber(getValue<number>()), meta: { align: "right" } },
+    { id: "pageKeywords", header: "", enableSorting: false, cell: ({ row }) => <PageKeywordsLink url={row.original.url} />, meta: { noExport: true } },
   ];
   return (
     <DataTable
