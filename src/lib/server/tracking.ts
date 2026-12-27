@@ -6,10 +6,10 @@ import { isToolLive } from "@/lib/dataforseo/mode";
 import { getCredentials } from "@/lib/dataforseo/credentials";
 import type { DfsKeywordItem, DfsLabsItemsResult, DfsSerpResult } from "@/lib/dataforseo/types";
 import { ReportError } from "@/lib/reports/envelope";
-import { TRACK_DEPTHS, buildTrackingReport, matchesDomain } from "@/lib/reports/tracking";
+import { TRACK_DEPTHS, buildTrackingReport, matchesTarget } from "@/lib/reports/tracking";
 import { resolveSerpTarget } from "@/lib/dataforseo/normalize/keywords";
 import { MARKETS } from "@/lib/config/markets";
-import { looksLikeDomain, normalizeDomain } from "@/lib/utils";
+import { isPageTarget, looksLikeDomain, normalizeDomain, parseTarget } from "@/lib/utils";
 import { hashString } from "@/lib/mock/rng";
 
 const TOOL = "position-tracking" as const;
@@ -21,8 +21,9 @@ const keywordList = z
   .transform((a) => [...new Set(a)]);
 
 export const projectInput = z.object({
-  name: z.string().trim().min(1).max(100),
-  domain: z.string().transform(normalizeDomain).refine(looksLikeDomain, "Enter a valid domain"),
+  name: z.string().trim().min(1).transform((s) => s.slice(0, 100)),
+  // A domain, or one page URL (kept whole) to track that page only.
+  domain: z.string().trim().refine((v) => looksLikeDomain(parseTarget(v).domain), "Enter a valid domain or page URL").transform((v) => parseTarget(v).value),
   locationCode: z.number().int().refine((c) => MARKETS.some((m) => m.locationCode === c), "Unsupported market"),
   languageCode: z.string().min(2).max(8),
   device: z.enum(["desktop", "mobile"]).default("desktop"),
@@ -134,7 +135,7 @@ export async function runChecks(projectId: string) {
     await prisma.rankSnapshot.createMany({
       data: keywords.map((k) => {
         const position = mockPosition(k.keyword, p.domain, now, p.depth);
-        return { keywordId: k.id, status: "done", source: "mock", position, url: position ? `https://${p.domain}/${k.keyword.replace(/\s+/g, "-")}` : null, serpFeatures: [] };
+        return { keywordId: k.id, status: "done", source: "mock", position, url: position ? (isPageTarget(p.domain) ? p.domain : `https://${p.domain}/${k.keyword.replace(/\s+/g, "-")}`) : null, serpFeatures: [] };
       }),
     });
     await prisma.trackingProject.update({ where: { id: p.id }, data: { lastCheckedAt: now } });
@@ -184,7 +185,7 @@ export async function collectResults(opts: { projectId?: string; limit?: number 
       const r = await dfsCall<DfsSerpResult>("serpOrganicTaskGetAdvanced", null, { pathSuffix: `/${s.taskId}` });
       const serp = r.result[0];
       const items = serp?.items ?? [];
-      const hit = items.map((it) => ({ ...it, ...resolveSerpTarget(it) })).find((it) => it.type === "organic" && matchesDomain(it.domain, s.keyword.project.domain));
+      const hit = items.map((it) => ({ ...it, ...resolveSerpTarget(it) })).find((it) => it.type === "organic" && matchesTarget(it, s.keyword.project.domain));
       await prisma.rankSnapshot.update({
         where: { id: s.id },
         data: {

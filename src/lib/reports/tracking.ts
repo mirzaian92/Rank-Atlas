@@ -28,6 +28,25 @@ export function matchesDomain(resultDomain: string | null | undefined, tracked: 
   return r === t || r.endsWith(`.${t}`);
 }
 
+/** Comparable form of a page URL: no protocol, www, fragment or trailing slash; host lower-cased. */
+export function pageKey(url: string): string {
+  const s = url.trim().replace(/^https?:\/\//i, "").replace(/#.*$/, "");
+  const i = s.search(/[/?]/);
+  const host = (i < 0 ? s : s.slice(0, i)).toLowerCase().replace(/^www\./, "");
+  const rest = i < 0 ? "" : s.slice(i);
+  return (host + rest).replace(/\/+(\?|$)/, "$1");
+}
+
+/**
+ * Does a SERP result count for the tracked target? A domain target matches any page on the domain
+ * (or its subdomains); a page target (absolute URL) matches only that page, ignoring http/https,
+ * www and a trailing slash.
+ */
+export function matchesTarget(result: { domain?: string | null; url?: string | null }, tracked: string): boolean {
+  if (/^https?:\/\//i.test(tracked)) return Boolean(result.url) && pageKey(result.url!) === pageKey(tracked);
+  return matchesDomain(result.domain, tracked);
+}
+
 /** CTR model for the visibility score (share of the clicks a #1 ranking would get). */
 export function ctr(position: number | null): number {
   if (position == null) return 0;

@@ -29,7 +29,7 @@ import { Segmented } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useSearchState } from "@/lib/client/use-search-state";
 import type { ReportErrorCode } from "@/lib/reports/envelope";
-import { fmtCurrency, fmtDate, fmtNumber, fmtPercent } from "@/lib/utils";
+import { fmtCurrency, fmtDate, fmtNumber, fmtPercent, isPageTarget, looksLikeDomain, parseTarget } from "@/lib/utils";
 
 type ProjectSummary = { id: string; name: string; domain: string; locationCode: number; languageCode: string; device: string; depth: number; keywordCount: number; createdAt: string; lastCheckedAt: string | null };
 type Report = PositionTracking & {
@@ -91,7 +91,10 @@ function ProjectList() {
                   <span className="truncate text-[15px] font-semibold text-ink">{p.name}</span>
                   {q.data.mode === "mock" && <Badge variant="mock">MOCK</Badge>}
                 </div>
-                <div className="mt-0.5 text-[13px] text-brand">{p.domain}</div>
+                <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] text-brand">
+                  {isPageTarget(p.domain) && <span className="shrink-0 rounded bg-brand-soft px-1 text-[10px] font-semibold uppercase">Page</span>}
+                  <span className="truncate" title={p.domain}>{p.domain.replace(/^https?:\/\//, "")}</span>
+                </div>
                 <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink-2">
                   <span>{m?.flag} {m?.country} · {p.languageCode.toUpperCase()}</span>
                   <span className="capitalize">{p.device}</span>
@@ -126,7 +129,7 @@ function NewProjectDialog({ open, onOpenChange, mode }: { open: boolean; onOpenC
     mutationFn: () => api("/api/tracking/projects", {
       method: "POST",
       body: JSON.stringify({
-        name: name || domain, domain, locationCode: getMarket(db).locationCode, languageCode: lang, device, depth, keywords: list,
+        name: (name.trim() || domain.trim().replace(/^https?:\/\//, "").replace(/\/$/, "")).slice(0, 100), domain, locationCode: getMarket(db).locationCode, languageCode: lang, device, depth, keywords: list,
         tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
       }),
     }),
@@ -145,8 +148,16 @@ function NewProjectDialog({ open, onOpenChange, mode }: { open: boolean; onOpenC
         <DialogDescription>Rankings are checked once a day (and whenever you click “Check now”).</DialogDescription>
         <form className="mt-4 space-y-3" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1"><Label htmlFor="pt-domain">Domain</Label><Input id="pt-domain" value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="example.com" required /></div>
-            <div className="space-y-1"><Label htmlFor="pt-name">Project name</Label><Input id="pt-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={domain || "My project"} /></div>
+            <div className="space-y-1">
+              <Label htmlFor="pt-domain">Domain or page URL</Label>
+              <Input id="pt-domain" value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="example.com or https://example.com/blog/post" required />
+              <p className="text-[11.5px] text-ink-3">
+                {parseTarget(domain).kind === "page" && looksLikeDomain(domain)
+                  ? "Tracking this page only: a keyword counts as ranking only when this exact URL appears."
+                  : "Any page on the domain counts. Paste a full page URL to track one page."}
+              </p>
+            </div>
+            <div className="space-y-1"><Label htmlFor="pt-name">Project name</Label><Input id="pt-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={(domain && parseTarget(domain).kind === "page" ? parseTarget(domain).value.replace(/^https?:\/\//, "") : domain) || "My project"} /></div>
           </div>
           <div className="space-y-1">
             <Label>Market</Label>
@@ -267,7 +278,10 @@ function ProjectView({ id }: { id: string }) {
             <SourceBadge source={mock ? "mock" : "snapshot"} />
           </div>
           <div className="mt-1 flex flex-wrap gap-x-3 text-[12.5px] text-ink-3">
-            <span className="text-brand">{d.project?.domain}</span>
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-brand">
+              {isPageTarget(d.project?.domain) && <span className="rounded bg-brand-soft px-1 text-[10px] font-semibold uppercase" title="Only this exact page counts as ranking">Page</span>}
+              <span className="max-w-[520px] truncate" title={d.project?.domain}>{d.project?.domain.replace(/^https?:\/\//, "")}</span>
+            </span>
             <span>{m?.flag} {m?.country} · {d.settings.languageCode.toUpperCase()}</span>
             <span className="capitalize">{d.project?.device}</span>
             <Select
@@ -356,7 +370,7 @@ function ProjectView({ id }: { id: string }) {
               { id: "volume", label: "Volume", type: "range", accessor: (r) => r.searchVolume, presets: VOLUME_PRESETS },
               { id: "tags", label: "Tags", type: "multi", accessor: (r) => r.tags, options: [...new Set(d.keywords.flatMap((k) => k.tags))].map((t) => ({ value: t, label: t })) },
             ]}
-            exportName={`${d.project?.domain}_rankings_${days}d`}
+            exportName={`${(d.project?.domain ?? "project").replace(/^https?:\/\//, "").replace(/[^\w.-]+/g, "_")}_rankings_${days}d`}
             initialSort={[{ id: "position", desc: false }]}
             countLabel={(n) => `${n} keywords`}
           />
