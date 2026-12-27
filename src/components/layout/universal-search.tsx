@@ -3,13 +3,15 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
 import { TOOLS, type ToolDef } from "@/lib/config/tools";
-import { looksLikeDomain, normalizeDomain, cn } from "@/lib/utils";
+import { looksLikeDomain, normalizeDomain, parseTarget, cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel } from "@/components/ui/select";
 
 /**
  * Universal domain/keyword search. Detects input type; when the current tool accepts that type
  * the search stays on the tool, otherwise it routes to Domain Overview / Keyword Overview.
+ * A URL with a path is a single page: it stays on tools that support pages and otherwise opens
+ * Organic Research for that page. Choosing a domain-only tool explicitly analyses the page's domain.
  */
 export function UniversalSearch({ current, q, db, lang }: { current?: ToolDef; q: string; db: string; lang: string }) {
   const router = useRouter();
@@ -18,7 +20,8 @@ export function UniversalSearch({ current, q, db, lang }: { current?: ToolDef; q
   useEffect(() => setValue(q), [q]);
 
   const isDomain = looksLikeDomain(value);
-  const detected = value.trim() ? (current?.query === "domains" && value.includes(",") ? "domains" : current?.query === "keywords" && value.includes(",") ? "keywords" : isDomain ? "domain" : "keyword") : null;
+  const isPage = isDomain && !value.includes(",") && parseTarget(value).kind === "page";
+  const detected = value.trim() ? (current?.query === "domains" && value.includes(",") ? "domains" : current?.query === "keywords" && value.includes(",") ? "keywords" : isPage ? "page" : isDomain ? "domain" : "keyword") : null;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -26,10 +29,11 @@ export function UniversalSearch({ current, q, db, lang }: { current?: ToolDef; q
     if (!raw) return;
     let tool: ToolDef | undefined;
     if (target !== "auto") tool = TOOLS.find((t) => t.id === target);
+    else if (isPage) tool = current?.pages ? current : TOOLS.find((t) => t.id === "organic-research");
     else if (current && (current.query === detected || (current.query === "keywords" && detected === "keyword") || (current.query === "domains" && detected === "domains"))) tool = current;
     else tool = TOOLS.find((t) => t.id === (isDomain ? "domain-overview" : "keyword-overview"));
     if (!tool) return;
-    const qv = tool.query === "domain" ? normalizeDomain(raw) : raw;
+    const qv = tool.query === "domain" ? (tool.pages ? parseTarget(raw).value : normalizeDomain(raw)) : raw;
     const params = new URLSearchParams({ q: qv, db, lang });
     router.push(`${tool.href}?${params.toString()}`);
   }

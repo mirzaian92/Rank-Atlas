@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { MARKETS } from "@/lib/config/markets";
-import { looksLikeDomain, normalizeDomain } from "@/lib/utils";
+import { looksLikeDomain, normalizeDomain, parseTarget } from "@/lib/utils";
 
 export const domainSchema = z
   .string()
@@ -9,6 +9,15 @@ export const domainSchema = z
   .max(253)
   .transform(normalizeDomain)
   .refine((v) => looksLikeDomain(v), "Enter a valid domain, e.g. example.com");
+
+/** A domain, or a single page URL (kept whole) for tools that support page-level data. */
+export const targetSchema = z
+  .string()
+  .trim()
+  .min(3, "Enter a domain or page URL")
+  .max(2048)
+  .refine((v) => looksLikeDomain(parseTarget(v).domain), "Enter a valid domain or URL, e.g. example.com/blog/post")
+  .transform((v) => parseTarget(v).value);
 
 export const keywordSchema = z
   .string()

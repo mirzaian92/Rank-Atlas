@@ -29,6 +29,8 @@ export type ToolDef = {
   /** DataForSEO endpoints this tool will use (documented in docs/INTEGRATION.md). */
   endpoints: string[];
   integration: IntegrationStatus;
+  /** Accepts a single page URL as well as a domain (page-level data). */
+  pages?: boolean;
 };
 
 export const TOOLS: ToolDef[] = [
@@ -47,8 +49,8 @@ export const TOOLS: ToolDef[] = [
   },
   {
     id: "organic-research", label: "Organic Research", section: "seo", href: "/seo/organic-research",
-    icon: Search, query: "domain", placeholder: "Enter domain or URL",
-    description: "Keywords a domain ranks for in Google's organic results, with positions, volumes and estimated traffic.",
+    icon: Search, query: "domain", placeholder: "Enter domain or page URL", pages: true,
+    description: "Keywords a domain, or a single page, ranks for in Google's organic results, with positions, volumes and estimated traffic.",
     order: 2, integration: "ready",
     endpoints: [
       "POST /v3/dataforseo_labs/google/ranked_keywords/live",
@@ -109,7 +111,7 @@ export const TOOLS: ToolDef[] = [
   },
   {
     id: "backlink-analytics", label: "Backlink Analytics", section: "links", href: "/links/backlink-analytics",
-    icon: Link2, query: "domain", placeholder: "Enter domain or URL",
+    icon: Link2, query: "domain", placeholder: "Enter domain or page URL", pages: true,
     description: "Backlinks, referring domains, anchors and link history for a target.",
     order: 8, integration: "ready",
     endpoints: [

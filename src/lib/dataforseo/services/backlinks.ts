@@ -12,11 +12,14 @@ import type {
 } from "../types";
 import { normalizeAnchor, normalizeBacklink, normalizeBacklinkSummary, normalizeGapItem, normalizeReferringDomain } from "../normalize/backlinks";
 import { FilterLimitError, blGapToDfs, blQueryToDfs } from "../filters";
+import { isPageTarget } from "@/lib/utils";
 
 type Live<T> = { data: T; costUsd: number; cached: boolean; notes: string[]; endpoints: string[] };
 
 /** Shared with Domain Overview so both hit the same cache entry. */
-export const backlinksSummaryPayload = (target: string) => ({ target, include_subdomains: true, rank_scale: "one_hundred" });
+/** Page targets (absolute URLs) are matched exactly; include_subdomains only applies to domains. */
+const scope = (target: string) => (isPageTarget(target) ? {} : { include_subdomains: true });
+export const backlinksSummaryPayload = (target: string) => ({ target, ...scope(target), rank_scale: "one_hundred" });
 
 /** Shared with Historical Trends so the default 2-year view reuses this cache entry. */
 export const backlinksHistoryPayload = (target: string, months = 24) => ({ target, date_from: historyFrom(months), rank_scale: "one_hundred" });
@@ -36,7 +39,7 @@ export async function fetchBacklinkSummary(target: string, opts: { trend?: boole
   const tool: ToolId = "backlink-analytics";
   const [sum, hist] = await Promise.allSettled([
     dfsCall<DfsBacklinksSummary>("backlinksSummary", backlinksSummaryPayload(target), { tool }),
-    opts.trend
+    opts.trend && !isPageTarget(target)
       ? dfsCall<DfsBacklinksItemsResult<DfsBacklinksHistoryItem>>("backlinksHistory", backlinksHistoryPayload(target), { tool })
       : Promise.resolve(null),
   ]);
@@ -46,11 +49,11 @@ export async function fetchBacklinkSummary(target: string, opts: { trend?: boole
   const h = hist.status === "fulfilled" ? hist.value : null;
   const history = h?.result[0]?.items ?? [];
   return {
-    data: { ...normalizeBacklinkSummary(target, sum.value.result[0] ?? null, history), historyLoaded: Boolean(opts.trend) },
+    data: { ...normalizeBacklinkSummary(target, sum.value.result[0] ?? null, history), historyLoaded: Boolean(opts.trend) && !isPageTarget(target), targetKind: isPageTarget(target) ? "page" : "domain" },
     costUsd: sum.value.costUsd + (h?.costUsd ?? 0),
     cached: sum.value.cached && (!h || h.cached),
     notes,
-    endpoints: [ENDPOINTS.backlinksSummary.path, ...(opts.trend ? [ENDPOINTS.backlinksHistory.path] : [])],
+    endpoints: [ENDPOINTS.backlinksSummary.path, ...(opts.trend && !isPageTarget(target) ? [ENDPOINTS.backlinksHistory.path] : [])],
   };
 }
 
@@ -63,7 +66,7 @@ export async function fetchBacklinkTable(target: string, q: BlQuery): Promise<Li
   } catch (e) {
     filterError(e);
   }
-  const payload = { target, include_subdomains: true, ...frag };
+  const payload = { target, ...scope(target), ...frag };
   const page = (total: number | null | undefined, rows: (BacklinkRow | ReferringDomainRow | AnchorRow)[]) => ({ domain: target, total: total ?? 0, page: q.page, size: q.size, rows });
 
   if (q.view === "backlinks") {

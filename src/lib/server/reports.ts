@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import type { ToolId } from "@/lib/config/tools";
-import { domainListSchema, domainSchema, keywordListSchema, keywordSchema, marketSchema } from "@/lib/validation/params";
+import { domainListSchema, domainSchema, keywordListSchema, keywordSchema, marketSchema, targetSchema } from "@/lib/validation/params";
 import { mockDomainOverview, mockHistoricalTrends, mockOrganicCompetitors, mockOrganicKeywordPool, mockOrganicPages, mockOrganicSummary } from "@/lib/mock/domain";
 import { applyRankedQuery, rankedQuerySchema } from "@/lib/reports/ranked-query";
 import { applyKeywordQuery, keywordQuerySchema, wordGroups } from "@/lib/reports/keyword-query";
@@ -11,6 +11,7 @@ import { fetchKeywordGap } from "@/lib/dataforseo/services/keyword-gap";
 import { gapQuerySchema } from "@/lib/reports/keyword-gap";
 import { applyAnchorQuery, applyBacklinkQuery, applyDomainQuery, blGapQuerySchema, blQuerySchema } from "@/lib/reports/backlink-query";
 import { AUDIT_SAMPLES } from "@/lib/reports/backlink-risk";
+import { isPageTarget } from "@/lib/utils";
 import { fetchHistoricalTrends } from "@/lib/dataforseo/services/historical-trends";
 import { fetchSerpAnalysis } from "@/lib/dataforseo/services/serp-analysis";
 import { SERP_DEPTHS } from "@/lib/reports/serp";
@@ -54,13 +55,15 @@ export const REPORTS: Record<ToolId, Handler<unknown>> = {
     notes: [ETV_NOTE],
   }),
   "organic-research": h({
-    schema: q(domainSchema).extend({ view: z.enum(["summary", "keywords", "pages"]).default("summary"), trend: z.enum(["0", "1"]).default("0") }).and(rankedQuerySchema),
+    schema: q(targetSchema).extend({ view: z.enum(["summary", "keywords", "pages"]).default("summary"), trend: z.enum(["0", "1"]).default("0") }).and(rankedQuerySchema),
     mock: (p) => {
       if (p.view === "pages") return mockOrganicPages(p.q, p, p.page, p.size);
       if (p.view === "keywords") {
         const { rows, total } = applyRankedQuery(mockOrganicKeywordPool(p.q, p), p);
         return { domain: p.q, total, page: p.page, size: p.size, rows };
       }
+      // Page targets: mock keyword data for the page, but no monthly history (domain-only).
+      if (isPageTarget(p.q)) return { ...mockOrganicSummary(p.q, p), targetKind: "page", history: [], historyLoaded: false };
       return mockOrganicSummary(p.q, p);
     },
     live: (p) => {
@@ -102,7 +105,7 @@ export const REPORTS: Record<ToolId, Handler<unknown>> = {
   }),
   "position-tracking": h({ schema: q(domainSchema), mock: (p) => mockPositionTracking(p.q, p), notes: ["Position history comes only from stored daily SERP checks — no backfilled history."] }),
   "backlink-analytics": h({
-    schema: q(domainSchema).extend({ trend: z.enum(["0", "1"]).default("0") }).and(blQuerySchema),
+    schema: q(targetSchema).extend({ trend: z.enum(["0", "1"]).default("0") }).and(blQuerySchema),
     mock: (p) => {
       const m = mockBacklinkAnalytics(p.q, p);
       const page = <T,>(r: { rows: T[]; total: number }) => ({ domain: p.q, total: r.total, page: p.page, size: p.size, rows: r.rows });
@@ -110,7 +113,7 @@ export const REPORTS: Record<ToolId, Handler<unknown>> = {
       if (p.view === "domains") return page(applyDomainQuery(m.referringDomains, p));
       if (p.view === "anchors") return page(applyAnchorQuery(m.anchors, p));
       const { backlinks: _b, referringDomains: _d, anchors: _a, ...summary } = m;
-      return summary;
+      return isPageTarget(p.q) ? { ...summary, targetKind: "page" as const, history: [] } : summary;
     },
     live: (p) => (p.view === "summary" ? fetchBacklinkSummary(p.q, { trend: p.trend === "1" }) : fetchBacklinkTable(p.q, p)),
   }),

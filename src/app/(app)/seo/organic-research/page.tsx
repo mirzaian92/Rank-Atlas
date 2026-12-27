@@ -23,7 +23,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useReport } from "@/lib/client/use-report";
 import { useSearchState } from "@/lib/client/use-search-state";
 import { isRemoteSortable, rankedParamsFromTable } from "@/lib/client/ranked-table";
-import { fmtCompact, fmtCurrency, fmtNumber, fmtPercent, pctChange } from "@/lib/utils";
+import { fmtCompact, fmtCurrency, fmtNumber, fmtPercent, isPageTarget, parseTarget, pctChange } from "@/lib/utils";
+import Link from "next/link";
+import { FileText } from "lucide-react";
 
 export default function Page() {
   return <Suspense><Inner /></Suspense>;
@@ -32,21 +34,30 @@ export default function Page() {
 function Inner() {
   const { get, setParams, q, market, language } = useSearchState();
   const range = (get("range") as RangeValue) ?? "1y";
-  const tab = get("tab") ?? "positions";
+  const page = isPageTarget(q);
+  const tab = page ? "positions" : get("tab") ?? "positions";
   return (
     <ReportView<OrganicResearchSummary>
       tool="organic-research"
       extraParams={{ view: "summary", ...(get("trend") === "1" ? { trend: "1" } : {}) }}
       keepSubject
       isEmpty={(d) => d.summary.organicKeywords === 0}
-      actions={<DateRangeControl value={range} onChange={(v) => setParams({ range: v }, { replace: true })} />}
+      actions={page ? null : <DateRangeControl value={range} onChange={(v) => setParams({ range: v }, { replace: true })} />}
     >
       {(d, meta) => {
         const mock = meta.source === "mock";
         const series = sliceRange(d.history, range);
         const prev = d.history.length >= 2 ? d.history[d.history.length - 2] : null;
+        const domainHref = `/seo/organic-research?q=${encodeURIComponent(parseTarget(q).domain)}&db=${market.id}&lang=${language.code}`;
         return (
           <div className="space-y-4">
+            {d.targetKind === "page" && (
+              <div className="flex flex-wrap items-center gap-2 rounded-md border border-brand/30 bg-brand-soft px-4 py-2.5 text-[13px] text-ink-2">
+                <FileText className="size-4 text-brand" />
+                <span>Showing keywords for <b className="text-ink">this page only</b>, not the whole site.</span>
+                <Link href={domainHref} className="ml-auto font-medium text-brand hover:underline">Analyse {parseTarget(q).domain} instead →</Link>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <MetricCard mock={mock} label="Organic keywords" value={fmtCompact(d.summary.organicKeywords)} delta={prev ? pctChange(d.summary.organicKeywords, prev.organicKeywords) : null} deltaLabel="vs previous month" info="Keywords ranking in Google's top 100 in this market." />
               <MetricCard mock={mock} label="Organic traffic (est.)" value={fmtCompact(d.summary.organicEtv)} delta={prev ? pctChange(d.summary.organicEtv, prev.organicEtv) : null} deltaLabel="vs previous month" info="Estimated monthly visits from organic search — modelled, not analytics data." />
@@ -54,7 +65,14 @@ function Inner() {
               <MetricCard mock={mock} label="Position changes" value={<span className="text-lg">+{fmtCompact(d.movement.isUp)} / −{fmtCompact(d.movement.isDown)}</span>} sub={`${fmtCompact(d.movement.isNew)} new · ${fmtCompact(d.movement.isLost)} lost`} info="Keywords that improved / declined, appeared or dropped out since the provider's previous update." />
             </div>
             <div className="grid gap-4 xl:grid-cols-3">
-              {d.historyLoaded === false ? (
+              {d.targetKind === "page" ? (
+                <Section className="xl:col-span-2" title="Organic traffic & keywords">
+                  <p className="py-10 text-center text-sm text-ink-3">
+                    Monthly history is only available for whole domains.{" "}
+                    <Link href={domainHref} className="text-brand hover:underline">See {parseTarget(q).domain}</Link>
+                  </p>
+                </Section>
+              ) : d.historyLoaded === false ? (
                 <LoadOptional
                   className="xl:col-span-2"
                   title="Organic traffic & keywords"
@@ -82,15 +100,15 @@ function Inner() {
               <Tabs value={tab} onValueChange={(v) => setParams({ tab: v }, { replace: true })}>
                 <TabsList className="px-5 pt-2">
                   <TabsTrigger value="positions">Positions</TabsTrigger>
-                  <TabsTrigger value="pages">Pages</TabsTrigger>
+                  {!page && <TabsTrigger value="pages">Pages</TabsTrigger>}
                 </TabsList>
                 {/* Keyed on query + market so table state resets for a new search. */}
                 <TabsContent value="positions" className="pt-3">
                   <KeywordsTable key={`${q}|${market.id}|${language.code}`} domain={d.domain} />
                 </TabsContent>
-                <TabsContent value="pages" className="pt-3">
+                {!page && <TabsContent value="pages" className="pt-3">
                   <PagesTable key={`${q}|${market.id}|${language.code}`} domain={d.domain} />
-                </TabsContent>
+                </TabsContent>}
               </Tabs>
             </Card>
           </div>

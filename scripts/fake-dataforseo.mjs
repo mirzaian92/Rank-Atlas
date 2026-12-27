@@ -18,7 +18,10 @@ const RESULTS = {
       ranked_serp_element: { serp_item: { type: "organic", rank_group: 1 + (i % 60), rank_absolute: 1 + (i % 60), url: `https://fake.com/p/${i % 12}`, etv: Math.max(1, 12000 - i * 50), rank_changes: { previous_rank_absolute: i % 5 ? 2 + (i % 60) : null, is_new: i % 5 === 0, is_up: true, is_down: false } }, serp_item_types: i % 3 ? ["organic"] : ["organic", "video"], last_updated_time: "2026-11-10 08:00:00 +00:00" },
     }));
     const off = task.offset ?? 0, lim = task.limit ?? 100;
-    return labs(all.slice(off, off + lim), 230);
+    // Real responses carry aggregate metrics for the target (domain or page URL).
+    const page = /^https?:\/\//.test(task.target ?? "");
+    const [r] = labs(all.slice(off, off + lim), page ? 37 : 230);
+    return [{ ...r, target: task.target, metrics: { organic: metrics(page ? 0.006 : 1), paid: { count: 0, etv: 0 } } }];
   },
   "/v3/dataforseo_labs/google/competitors_domain/live": () => labs([
     { se_type: "google", domain: "fake.com", avg_position: 10, sum_position: 1, intersections: 6120, full_domain_metrics: { organic: metrics(1) } },

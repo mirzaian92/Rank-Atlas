@@ -125,7 +125,11 @@ function Inner() {
               <MetricCard mock={mock} label="Spam score" value={s.spamScore ?? "—"} info="Provider estimate (0–100) of how spammy the backlink profile looks. Higher is worse." />
             </div>
             <div className="grid gap-4 xl:grid-cols-3">
-              {d.historyLoaded === false ? (
+              {d.targetKind === "page" ? (
+                <Section className="xl:col-span-2" title="Link history">
+                  <p className="py-10 text-center text-sm text-ink-3">Showing backlinks to this page only. Monthly link history is available for whole domains only.</p>
+                </Section>
+              ) : d.historyLoaded === false ? (
                 <LoadOptional
                   className="xl:col-span-2"
                   title="Link history"
@@ -143,7 +147,7 @@ function Inner() {
                 {d.linkTypes.length > 0 && <div className="mt-6"><DonutChart height={150} data={d.linkTypes.map((t) => ({ name: t.type, value: t.count }))} /></div>}
               </Section>
             </div>
-            {d.historyLoaded !== false && (
+            {d.historyLoaded !== false && d.targetKind !== "page" && (
               <Section title="New & lost referring domains" mock={mock}>
                 {h.length > 1 ? <VBarChart data={h} xKey="date" isDate stacked={false} series={[{ key: "newReferringDomains", label: "New", color: SERIES[2] }, { key: "lostReferringDomains", label: "Lost", color: SERIES[7] }]} /> : <EmptyState compact title="No history available" />}
               </Section>

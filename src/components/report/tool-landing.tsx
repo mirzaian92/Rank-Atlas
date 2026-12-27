@@ -1,5 +1,7 @@
 "use client";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { parseTarget } from "@/lib/utils";
 import type { ToolDef } from "@/lib/config/tools";
 import { useSearchState } from "@/lib/client/use-search-state";
 import { Card } from "@/components/ui/card";
@@ -16,10 +18,20 @@ const EXAMPLES: Record<string, string[]> = {
 
 /** Shown when a tool has no query yet: a focused input + examples + what the tool reports. */
 export function ToolLanding({ tool }: { tool: ToolDef }) {
-  const { setParams } = useSearchState();
+  const { setParams, market, language } = useSearchState();
+  const router = useRouter();
   const [value, setValue] = useState("");
   const multi = tool.query === "keywords";
-  const submit = (v: string) => v.trim() && setParams({ q: v.trim() });
+  const submit = (v: string) => {
+    const raw = v.trim();
+    if (!raw) return;
+    // A single page pasted into a domain-only tool goes to page-level Organic Research.
+    if (tool.query === "domain" && !tool.pages && parseTarget(raw).kind === "page") {
+      router.push(`/seo/organic-research?${new URLSearchParams({ q: parseTarget(raw).value, db: market.id, lang: language.code })}`);
+      return;
+    }
+    setParams({ q: tool.pages ? parseTarget(raw).value : raw });
+  };
   const Icon = tool.icon;
   return (
     <Card className="px-6 py-12">

@@ -100,6 +100,8 @@ export type OrganicResearchSummary = {
   history: DomainHistoryPoint[];
   /** False when the (billed-per-month) history was not requested; the UI offers to load it. */
   historyLoaded?: boolean;
+  /** "page" when the target is a single URL (no monthly history or top pages for pages). */
+  targetKind?: "domain" | "page";
 };
 
 export type OrganicPage = { url: string; keywords: number; etv: number; trafficShare: number };
@@ -226,6 +228,8 @@ export type ReferringDomainRow = {
 export type BacklinkSummary = {
   /** False when the monthly link history was not requested; the UI offers to load it. */
   historyLoaded?: boolean;
+  /** "page" when the target is a single URL (link history is domain-only). */
+  targetKind?: "domain" | "page";
   target: string;
   summary: {
     domainRank: number | null;

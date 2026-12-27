@@ -45,6 +45,8 @@ export type DfsLabsItemsResult<I> = {
   language_code: string;
   total_count: number | null;
   items_count: number;
+  /** ranked_keywords: aggregate metrics for the target (domain or page). */
+  metrics?: DfsMetricsByType | null;
   items: I[] | null;
 };
 

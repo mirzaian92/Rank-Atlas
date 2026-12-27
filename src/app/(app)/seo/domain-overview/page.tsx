@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/tabs";
 import { useSearchState } from "@/lib/client/use-search-state";
 import { isGenericDomain } from "@/lib/reports/generic-domains";
-import { fmtCompact, fmtCurrency, fmtDate, fmtNumber, fmtPercent, pctChange } from "@/lib/utils";
+import { fmtCompact, fmtCurrency, fmtDate, fmtNumber, fmtPercent, isPageTarget, parseTarget, pctChange } from "@/lib/utils";
 import { estimateHistoryCost } from "@/lib/reports/history";
 import { LoadOptional } from "@/components/report/load-optional";
 
@@ -35,7 +35,15 @@ export default function DomainOverviewPage() {
 }
 
 function DomainOverviewInner() {
-  const { get, setParams } = useSearchState();
+  const { get, setParams, q, market, language } = useSearchState();
+  const pageNote = isPageTarget(parseTarget(q).value) ? (
+    <div className="flex flex-wrap items-center gap-2 rounded-md border border-brand/30 bg-brand-soft px-4 py-2.5 text-[13px] text-ink-2">
+      <span>You entered a page URL. Domain Overview covers the whole domain <b className="text-ink">{parseTarget(q).domain}</b>.</span>
+      <Link className="ml-auto font-medium text-brand hover:underline" href={`/seo/organic-research?${new URLSearchParams({ q: parseTarget(q).value, db: market.id, lang: language.code })}`}>
+        See keywords for this page only →
+      </Link>
+    </div>
+  ) : undefined;
   const range = (get("range") as RangeValue) ?? "1y";
   // Optional, separately billed sections. Stored in the URL so the choice survives reloads and shared links.
   const extra: Record<string, string> = {};
@@ -45,6 +53,7 @@ function DomainOverviewInner() {
     <ReportView<DomainOverview>
       tool="domain-overview"
       extraParams={extra}
+      above={pageNote}
       keepSubject
       isEmpty={(d) => d.summary.organicKeywords === 0 && d.summary.paidKeywords === 0 && !d.summary.backlinks}
       actions={

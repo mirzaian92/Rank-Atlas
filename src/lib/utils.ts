@@ -56,6 +56,27 @@ export function normalizeDomain(input: string): string {
     .replace(/[/?#].*$/, "");
 }
 
+/**
+ * A domain or a single page. Input with a path (or query) beyond "/" is a page: it is kept as an
+ * absolute URL (scheme added if missing, #fragment dropped, host lower-cased, www and path kept
+ * exactly — DataForSEO matches page URLs as indexed). Anything else becomes a bare domain.
+ */
+export function parseTarget(input: string): { kind: "domain" | "page"; value: string; domain: string } {
+  const raw = input.trim();
+  const domain = normalizeDomain(raw);
+  try {
+    const u = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+    const path = u.pathname === "/" ? "" : u.pathname;
+    if (path || u.search) return { kind: "page", value: `${u.protocol}//${u.host.toLowerCase()}${u.pathname}${u.search}`, domain };
+  } catch {
+    // fall through to domain
+  }
+  return { kind: "domain", value: domain, domain };
+}
+
+/** True for a page target (absolute URL) as produced by parseTarget. */
+export const isPageTarget = (q: string | null | undefined) => /^https?:\/\//i.test(q ?? "");
+
 export function looksLikeDomain(input: string): boolean {
   const v = normalizeDomain(input);
   return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(v) && !/\s/.test(input.trim());
