@@ -41,7 +41,7 @@ function DomainOverviewInner() {
   // Optional, separately billed sections. Stored in the URL so the choice survives reloads and shared links.
   const extra: Record<string, string> = {};
   if (get("trend") === "1") extra.trend = "1";
-  if (get("anchors") === "1") extra.anchors = "1";
+  for (const k of ["anchors", "backlinks", "pages"]) if (get(k) === "1") extra[k] = "1";
   return (
     <ReportView<DomainOverview>
       tool="domain-overview"
@@ -108,7 +108,7 @@ function Dashboard({ data, meta, range }: { data: DomainOverview; meta: ReportMe
           label="Domain Rank" mock={mock}
           value={s.domainRank ?? "—"}
           info="DataForSEO's backlink-based authority score on a 0–100 scale. It is a provider metric, not a Google ranking factor."
-          sub="Backlink authority, 0–100"
+          sub={data.backlinksLoaded === false ? "Load backlinks below" : "Backlink authority, 0–100"}
           href={link("/links/backlink-analytics")}
         />
         <MetricCard
@@ -149,7 +149,7 @@ function Dashboard({ data, meta, range }: { data: DomainOverview; meta: ReportMe
         <MetricCard
           label="Backlinks" mock={mock}
           value={fmtCompact(s.backlinks)}
-          sub={`${fmtCompact(s.referringDomains)} referring domains`}
+          sub={data.backlinksLoaded === false ? "Load backlinks below" : `${fmtCompact(s.referringDomains)} referring domains`}
           info="Live backlinks and unique referring domains found by the DataForSEO backlink index."
           href={link("/links/backlink-analytics")}
         />
@@ -270,14 +270,25 @@ function Dashboard({ data, meta, range }: { data: DomainOverview; meta: ReportMe
           </div>
         </Section>
         <Section title="Top pages" mock={mock} info="Pages receiving the most estimated organic traffic." flush>
-          {data.topPages.length ? (
+          {data.pagesLoaded === false ? (
+            <LoadOptional bare title="Top pages not loaded" text="Loaded on request to keep lookups cheap." cost={0.013} onLoad={() => setParams({ pages: "1" }, { replace: true })} />
+          ) : data.topPages.length ? (
             <DataTable compact data={data.topPages} columns={pageColumns(data.topPages)} />
           ) : <EmptyState compact title="No pages found" />}
         </Section>
       </div>
 
       {/* Backlinks */}
-      <BacklinkBlock data={data} mock={mock} link={link} onLoadAnchors={() => setParams({ anchors: "1" }, { replace: true })} />
+      {data.backlinksLoaded === false ? (
+        <LoadOptional
+          title="Backlink profile"
+          text="Domain Rank, backlinks, referring domains, follow/nofollow split and TLDs come from DataForSEO's Backlinks API, billed separately."
+          cost={0.024}
+          onLoad={() => setParams({ backlinks: "1" }, { replace: true })}
+        />
+      ) : (
+        <BacklinkBlock data={data} mock={mock} link={link} onLoadAnchors={() => setParams({ anchors: "1" }, { replace: true })} />
+      )}
 
       {data.countries && data.countries.length > 0 && (
         <Section title="Organic traffic by country" mock={mock} info="Estimated organic traffic per Google market for this domain." flush>

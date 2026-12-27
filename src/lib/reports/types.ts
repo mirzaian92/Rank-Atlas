@@ -71,6 +71,10 @@ export type DomainOverview = {
   historyLoaded?: boolean;
   /** False when anchors were not requested; the UI offers to load them. */
   anchorsLoaded?: boolean;
+  /** False when the backlink summary was not requested (Domain Rank, backlinks, profile). */
+  backlinksLoaded?: boolean;
+  /** False when top pages were not requested. */
+  pagesLoaded?: boolean;
   topKeywords: RankedKeyword[];
   topKeywordsTotal: number;
   competitors: CompetitorRow[];

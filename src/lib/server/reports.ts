@@ -46,9 +46,11 @@ export const REPORTS: Record<ToolId, Handler<unknown>> = {
       // Optional, separately billed sections (history is charged per month).
       trend: z.enum(["0", "1"]).default("0"),
       anchors: z.enum(["0", "1"]).default("0"),
+      backlinks: z.enum(["0", "1"]).default("0"),
+      pages: z.enum(["0", "1"]).default("0"),
     }),
     mock: (p) => mockDomainOverview(p.q, p),
-    live: (p) => fetchDomainOverview({ domain: p.q, locationCode: p.locationCode, languageCode: p.languageCode, months: p.months, trend: p.trend === "1", anchors: p.anchors === "1" }),
+    live: (p) => fetchDomainOverview({ domain: p.q, locationCode: p.locationCode, languageCode: p.languageCode, months: p.months, trend: p.trend === "1", anchors: p.anchors === "1", backlinks: p.backlinks === "1", pages: p.pages === "1" }),
     notes: [ETV_NOTE],
   }),
   "organic-research": h({

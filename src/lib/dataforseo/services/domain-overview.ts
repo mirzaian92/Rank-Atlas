@@ -16,14 +16,15 @@ const SKIP = Symbol("skipped");
 const SKIPPED = Promise.reject(SKIP) as Promise<never>;
 SKIPPED.catch(() => {});
 
-export type DomainOverviewInput = { domain: string; locationCode: number; languageCode: string; months: number; trend?: boolean; anchors?: boolean };
+export type DomainOverviewInput = { domain: string; locationCode: number; languageCode: string; months: number; trend?: boolean; anchors?: boolean; backlinks?: boolean; pages?: boolean };
 
 /**
  * Domain Overview — integration #1.
  * Up to seven requests, run in parallel. Only domain_rank_overview is required; others degrade to
- * empty sections with a note. By default the two most expensive optional sections are skipped
- * (monthly history ≈ $0.08 for 12 months, anchors ≈ $0.024) and loaded only on request, which
- * brings an uncached lookup from ≈ $0.20 to ≈ $0.09. Loading them later re-uses the cached rest.
+ * empty sections with a note. "Lean" by default: only the rank overview, the top 50 keywords and
+ * competitors load up front (≈ $0.04 uncached). Monthly history (≈ $0.08), the backlink summary
+ * (≈ $0.02), anchors (≈ $0.024) and top pages (≈ $0.013) load only on request; loading one later
+ * re-uses the cached rest.
  */
 export async function fetchDomainOverview(input: DomainOverviewInput) {
   const base = labsBase(input);
@@ -35,12 +36,16 @@ export async function fetchDomainOverview(input: DomainOverviewInput) {
       ? dfsCall<DfsLabsItemsResult<DfsHistoricalRankItem>>("historicalRankOverview", historyPayload(input, input.months), { tool })
       : SKIPPED,
     dfsCall<DfsLabsItemsResult<DfsRankedKeywordItem>>("rankedKeywords", {
-      ...base, limit: 100, item_types: ["organic"], order_by: ["ranked_serp_element.serp_item.etv,desc"],
+      ...base, limit: 50, item_types: ["organic"], order_by: ["ranked_serp_element.serp_item.etv,desc"],
     }, { tool }),
     dfsCall<DfsLabsItemsResult<DfsCompetitorDomainItem>>("competitorsDomain", { ...base, limit: 11 }, { tool }),
-    dfsCall<DfsLabsItemsResult<DfsRelevantPageItem>>("relevantPages", { ...base, limit: 6, order_by: ["metrics.organic.etv,desc"] }, { tool }),
+    input.pages
+      ? dfsCall<DfsLabsItemsResult<DfsRelevantPageItem>>("relevantPages", { ...base, limit: 6, order_by: ["metrics.organic.etv,desc"] }, { tool })
+      : SKIPPED,
     // Backlinks API is location-independent.
-    dfsCall<DfsBacklinksSummary>("backlinksSummary", backlinksSummaryPayload(input.domain), { tool }),
+    input.backlinks
+      ? dfsCall<DfsBacklinksSummary>("backlinksSummary", backlinksSummaryPayload(input.domain), { tool })
+      : SKIPPED,
     input.anchors
       ? dfsCall<DfsAnchorsResult>("backlinksAnchors", { target: input.domain, limit: 6, order_by: ["backlinks,desc"] }, { tool })
       : SKIPPED,
@@ -67,7 +72,7 @@ export async function fetchDomainOverview(input: DomainOverviewInput) {
     backlinks: ok(backlinks, "Backlinks summary"),
     anchors: ok(anchors, "Anchors"),
   };
-  const data: DomainOverview = { ...normalizeDomainOverview(raw), historyLoaded: Boolean(input.trend), anchorsLoaded: Boolean(input.anchors) };
+  const data: DomainOverview = { ...normalizeDomainOverview(raw), historyLoaded: Boolean(input.trend), anchorsLoaded: Boolean(input.anchors), backlinksLoaded: Boolean(input.backlinks), pagesLoaded: Boolean(input.pages) };
   if (data.intentSampleSize > 0) notes.push(`Intent breakdown is based on the top ${data.intentSampleSize} keywords by estimated traffic.`);
 
   const settled = [overview, history, ranked, competitors, pages, backlinks, anchors];
@@ -95,7 +100,9 @@ export async function fetchDomainOverview(input: DomainOverviewInput) {
     notes,
     endpoints: [
       ENDPOINTS.domainRankOverview.path, ...(input.trend ? [ENDPOINTS.historicalRankOverview.path] : []), ENDPOINTS.rankedKeywords.path,
-      ENDPOINTS.competitorsDomain.path, ENDPOINTS.relevantPages.path, ENDPOINTS.backlinksSummary.path,
+      ENDPOINTS.competitorsDomain.path,
+      ...(input.pages ? [ENDPOINTS.relevantPages.path] : []),
+      ...(input.backlinks ? [ENDPOINTS.backlinksSummary.path] : []),
       ...(input.anchors ? [ENDPOINTS.backlinksAnchors.path] : []),
     ],
   };
