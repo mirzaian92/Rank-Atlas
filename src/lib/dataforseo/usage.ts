@@ -43,6 +43,25 @@ export async function spendSince(since: Date): Promise<number> {
 export const spendToday = () => spendSince(startOfDayUtc());
 export const spendThisMonth = () => spendSince(startOfMonthUtc());
 
+type Grouped = { cacheHit: boolean; _sum: { costUsd: unknown }; _count: { _all: number } };
+export type SpendRow = { key: string; extra?: string; costUsd: number; requests: number; cacheHits: number; avgUsd: number; share: number };
+
+/** Merge (key, cacheHit) groups into one row per key, most expensive first, with share of total spend. */
+export function rollUp<T extends Grouped>(rows: T[], key: (r: T) => string, extra?: (r: T) => string): SpendRow[] {
+  const m = new Map<string, SpendRow>();
+  for (const r of rows) {
+    const k = key(r);
+    const row = m.get(k) ?? { key: k, extra: extra?.(r), costUsd: 0, requests: 0, cacheHits: 0, avgUsd: 0, share: 0 };
+    if (r.cacheHit) row.cacheHits += r._count._all;
+    else { row.requests += r._count._all; row.costUsd += Number(r._sum.costUsd ?? 0); }
+    m.set(k, row);
+  }
+  const out = [...m.values()];
+  const total = out.reduce((s, r) => s + r.costUsd, 0);
+  for (const r of out) { r.avgUsd = r.requests ? r.costUsd / r.requests : 0; r.share = total ? r.costUsd / total : 0; }
+  return out.sort((a, b) => b.costUsd - a.costUsd || b.requests - a.requests);
+}
+
 export async function usageSummary() {
   if (!(await dbAvailable())) return null;
   const monthStart = startOfMonthUtc();
@@ -51,8 +70,8 @@ export async function usageSummary() {
     spendThisMonth(),
     prisma.apiRequestLog.count({ where: { createdAt: { gte: monthStart }, cacheHit: false } }),
     prisma.apiRequestLog.count({ where: { createdAt: { gte: monthStart }, cacheHit: true } }),
-    prisma.apiRequestLog.groupBy({ by: ["tool"], where: { createdAt: { gte: monthStart } }, _sum: { costUsd: true }, _count: { _all: true } }),
-    prisma.apiRequestLog.groupBy({ by: ["endpoint"], where: { createdAt: { gte: monthStart } }, _sum: { costUsd: true }, _count: { _all: true } }),
+    prisma.apiRequestLog.groupBy({ by: ["tool", "cacheHit"], where: { createdAt: { gte: monthStart } }, _sum: { costUsd: true }, _count: { _all: true } }),
+    prisma.apiRequestLog.groupBy({ by: ["endpoint", "api", "cacheHit"], where: { createdAt: { gte: monthStart } }, _sum: { costUsd: true }, _count: { _all: true } }),
     prisma.apiRequestLog.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),
     prisma.$queryRaw<{ day: Date; cost: number; requests: bigint }[]>`
       SELECT date_trunc('day', "createdAt") AS day, COALESCE(SUM("costUsd"),0)::float AS cost, COUNT(*) AS requests
@@ -64,8 +83,8 @@ export async function usageSummary() {
     monthUsd: month,
     requestsThisMonth: requests,
     cacheHitsThisMonth: cacheHits,
-    byTool: byTool.map((t) => ({ tool: t.tool ?? "—", costUsd: Number(t._sum.costUsd ?? 0), requests: t._count._all })),
-    byEndpoint: byEndpoint.map((t) => ({ endpoint: t.endpoint, costUsd: Number(t._sum.costUsd ?? 0), requests: t._count._all })),
+    byTool: rollUp(byTool, (r) => r.tool ?? "—").map(({ key, ...v }) => ({ tool: key, ...v })),
+    byEndpoint: rollUp(byEndpoint, (r) => r.endpoint, (r) => r.api).map(({ key, extra, ...v }) => ({ endpoint: key, api: extra ?? "", ...v })),
     daily: daily.map((d) => ({ date: d.day.toISOString().slice(0, 10), costUsd: d.cost, requests: Number(d.requests) })),
     recent: recent.map((r) => ({
       id: r.id, createdAt: r.createdAt.toISOString(), endpoint: r.endpoint, tool: r.tool, cacheHit: r.cacheHit,

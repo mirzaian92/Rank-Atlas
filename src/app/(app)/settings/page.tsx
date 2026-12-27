@@ -9,6 +9,7 @@ import { Section } from "@/components/report/section";
 import { MetricCard } from "@/components/report/metric-card";
 import { VBarChart } from "@/components/charts/bar-chart";
 import { DataTable } from "@/components/data/data-table";
+import { ShareBar } from "@/components/data/cells";
 import { EmptyState } from "@/components/states/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,7 +19,7 @@ import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useSearchState } from "@/lib/client/use-search-state";
-import { fmtCurrency, fmtNumber } from "@/lib/utils";
+import { fmtCurrency, fmtNumber, fmtPercent } from "@/lib/utils";
 
 type Settings = {
   credentials: { configured: boolean; source: "env" | "database" | null; loginMasked: string | null; lastVerifiedAt: string | null; lastBalanceUsd: number | null; databaseAvailable: boolean; encryptionConfigured: boolean };
@@ -31,10 +32,30 @@ type Settings = {
     tools: { id: string; label: string; order: number; integration: string; listed: boolean; endpoints: string[]; mockReason: string | null }[];
   };
 };
+type SpendCols = { costUsd: number; requests: number; cacheHits: number; avgUsd: number; share: number };
+
+/** "/v3/dataforseo_labs/google/historical_rank_overview/live" → "historical rank overview" */
+function endpointName(path: string) {
+  const parts = path.replace(/^\/v3\//, "").split("/").filter((p) => !["live", "advanced", "google", "dataforseo_labs", "organic"].includes(p));
+  return parts.slice(-2).join(" › ").replace(/_/g, " ") || path;
+}
+
+function spendColumns<T extends SpendCols>(first: ColumnDef<T>): ColumnDef<T>[] {
+  return [
+    first,
+    { accessorKey: "costUsd", header: "Spent", cell: ({ getValue }) => <b className="tabular">{fmtCurrency(getValue<number>(), 4)}</b>, meta: { align: "right" } },
+    { accessorKey: "share", header: "Share", cell: ({ getValue }) => <div className="flex items-center justify-end gap-2"><span className="w-20"><ShareBar value={getValue<number>() * 100} /></span><span className="w-10 text-right tabular">{fmtPercent(getValue<number>() * 100, 0)}</span></div>, meta: { align: "right" } },
+    { accessorKey: "requests", header: "Paid calls", cell: ({ getValue }) => fmtNumber(getValue<number>()), meta: { align: "right" } },
+    { accessorKey: "avgUsd", header: "Avg / call", cell: ({ getValue }) => fmtCurrency(getValue<number>(), 4), meta: { align: "right" } },
+    { accessorKey: "cacheHits", header: "Free (cache)", cell: ({ getValue }) => fmtNumber(getValue<number>()), meta: { align: "right" } },
+  ];
+}
+
 type Usage = {
   usage: null | {
     todayUsd: number; monthUsd: number; requestsThisMonth: number; cacheHitsThisMonth: number;
-    byTool: { tool: string; costUsd: number; requests: number }[];
+    byTool: (SpendCols & { tool: string })[];
+    byEndpoint: (SpendCols & { endpoint: string; api: string })[];
     daily: { date: string; costUsd: number; requests: number }[];
     recent: { id: string; createdAt: string; endpoint: string; tool: string | null; cacheHit: boolean; statusCode: number | null; costUsd: number; durationMs: number | null; error: string | null }[];
   };
@@ -238,6 +259,36 @@ function UsageTab({ limits, dbOk }: { limits: Settings["limits"]; dbOk: boolean 
             </label>
             <Button type="submit" disabled={!dbOk} className="w-full">Save limits</Button>
           </form>
+        </Section>
+      </div>
+      <div className="space-y-4">
+        <Section flush title="Spend by API (this month)" description="Which DataForSEO endpoints cost the most, from the actual cost on each response. Most expensive first.">
+          <DataTable
+            compact
+            data={u?.byEndpoint ?? []}
+            exportName="spend_by_api"
+            initialSort={[{ id: "costUsd", desc: true }]}
+            emptyTitle="No requests this month"
+            columns={spendColumns<NonNullable<Usage["usage"]>["byEndpoint"][number]>({
+              accessorKey: "endpoint", header: "API",
+              cell: ({ row }) => (
+                <div className="min-w-0">
+                  <div className="font-medium capitalize text-ink">{endpointName(row.original.endpoint)}</div>
+                  <code className="block truncate text-[11px] text-ink-3" title={row.original.endpoint}>{row.original.endpoint}</code>
+                </div>
+              ),
+            })}
+          />
+        </Section>
+        <Section flush title="Spend by tool (this month)" description="Which pages in this app trigger the spend. Position Tracking and Site Audit also run from the daily scheduled job.">
+          <DataTable
+            compact
+            data={u?.byTool ?? []}
+            exportName="spend_by_tool"
+            initialSort={[{ id: "costUsd", desc: true }]}
+            emptyTitle="No requests this month"
+            columns={spendColumns<NonNullable<Usage["usage"]>["byTool"][number]>({ accessorKey: "tool", header: "Tool", cell: ({ getValue }) => <span className="font-medium text-ink">{getValue<string>()}</span> })}
+          />
         </Section>
       </div>
       <Section flush title="Recent requests" description="Last 50 provider calls and cache hits.">
