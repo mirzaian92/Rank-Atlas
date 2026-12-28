@@ -8,7 +8,7 @@ import { NAV_SECTIONS, TOOLS } from "@/lib/config/tools";
 import { APP_NAME } from "@/lib/config/site";
 import { MARKETS } from "@/lib/config/markets";
 import { recallMarket } from "@/lib/client/use-search-state";
-import { normalizeDomain } from "@/lib/utils";
+import { normalizeDomain, parseTarget } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -36,9 +36,13 @@ export default function Home() {
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="p-5">
-          <div className="mb-3 flex items-center gap-2 text-sm font-semibold"><Globe className="size-4 text-brand" />Analyze a domain</div>
-          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (domain.trim()) go("/seo/domain-overview", normalizeDomain(domain)); }}>
-            <Input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="example.com" aria-label="Domain" />
+          <div className="mb-3 flex items-center gap-2 text-sm font-semibold"><Globe className="size-4 text-brand" />Analyze a domain or page</div>
+          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (!domain.trim()) return;
+            // A full page URL opens page-level Organic Research (keywords for that page only).
+            const t = parseTarget(domain);
+            if (t.kind === "page") go("/seo/organic-research", t.value);
+            else go("/seo/domain-overview", normalizeDomain(domain)); }}>
+            <Input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="example.com or a full page URL" aria-label="Domain or page URL" />
             <Button type="submit">Analyze</Button>
           </form>
         </Card>

@@ -11,7 +11,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGr
  * Universal domain/keyword search. Detects input type; when the current tool accepts that type
  * the search stays on the tool, otherwise it routes to Domain Overview / Keyword Overview.
  * A URL with a path is a single page: it stays on tools that support pages and otherwise opens
- * Organic Research for that page. Choosing a domain-only tool explicitly analyses the page's domain.
+ * Organic Research for that page, even when a domain-only tool is picked in the menu (a page URL
+ * is never silently cut down to its domain).
  */
 export function UniversalSearch({ current, q, db, lang }: { current?: ToolDef; q: string; db: string; lang: string }) {
   const router = useRouter();
@@ -28,8 +29,9 @@ export function UniversalSearch({ current, q, db, lang }: { current?: ToolDef; q
     const raw = value.trim();
     if (!raw) return;
     let tool: ToolDef | undefined;
-    if (target !== "auto") tool = TOOLS.find((t) => t.id === target);
-    else if (isPage) tool = current?.pages ? current : TOOLS.find((t) => t.id === "organic-research");
+    const picked = target !== "auto" ? TOOLS.find((t) => t.id === target) : undefined;
+    if (isPage) tool = picked?.pages ? picked : !picked && current?.pages ? current : TOOLS.find((t) => t.id === "organic-research");
+    else if (picked) tool = picked;
     else if (current && (current.query === detected || (current.query === "keywords" && detected === "keyword") || (current.query === "domains" && detected === "domains"))) tool = current;
     else tool = TOOLS.find((t) => t.id === (isDomain ? "domain-overview" : "keyword-overview"));
     if (!tool) return;
