@@ -80,6 +80,7 @@ export function AppSidebar({ collapsed, onToggle, onNavigate }: { collapsed: boo
             {collapsed ? <ChevronsRight className="size-[17px]" /> : <><ChevronsLeft className="size-[17px]" /><span>Collapse</span></>}
           </button>
         )}
+        {!collapsed && <div className="px-2.5 pt-1 text-[10.5px] text-nav-ink-2/70" title="Commit this site was built from">build {process.env.NEXT_PUBLIC_BUILD_SHA}</div>}
       </div>
     </nav>
   );
