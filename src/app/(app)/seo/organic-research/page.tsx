@@ -7,7 +7,7 @@ import { PAGE_SIZES } from "@/lib/reports/ranked-query";
 import { ReportView } from "@/components/report/report-view";
 import { LoadOptional } from "@/components/report/load-optional";
 import { PageKeywordsLink } from "@/components/report/page-keywords-link";
-import { estimateHistoryCost } from "@/lib/reports/history";
+import { HISTORY_LOAD_MONTHS, labsHistoryCost } from "@/lib/reports/history";
 import { MetricCard } from "@/components/report/metric-card";
 import { Section } from "@/components/report/section";
 import { SourceBadge } from "@/components/report/source-badge";
@@ -40,7 +40,7 @@ function Inner() {
   return (
     <ReportView<OrganicResearchSummary>
       tool="organic-research"
-      extraParams={{ view: "summary", ...(get("trend") === "1" ? { trend: "1" } : {}) }}
+      extraParams={{ view: "summary", ...(get("trend") === "1" ? { trend: "1", ...(get("months") ? { months: get("months")! } : {}) } : {}) }}
       keepSubject
       isEmpty={(d) => d.summary.organicKeywords === 0}
       actions={page ? null : <DateRangeControl value={range} onChange={(v) => setParams({ range: v }, { replace: true })} />}
@@ -77,9 +77,8 @@ function Inner() {
                 <LoadOptional
                   className="xl:col-span-2"
                   title="Organic traffic & keywords"
-                  text="Monthly history is billed per month by DataForSEO, so it loads only when you ask. Month-over-month changes on the cards above need it too."
-                  cost={estimateHistoryCost(12) - 0.024}
-                  onLoad={() => setParams({ trend: "1" }, { replace: true })}
+                  text="Monthly history is billed per month by DataForSEO, so it loads only when you ask. Fewer months cost less. Month-over-month changes on the cards above need it too."
+                  choices={HISTORY_LOAD_MONTHS.map((m) => ({ label: `${m} months`, cost: labsHistoryCost(m), onLoad: () => setParams({ trend: "1", months: String(m) }, { replace: true }) }))}
                 />
               ) : (
               <Section className="xl:col-span-2" title="Organic traffic & keywords" mock={mock} info="Monthly history from the provider's historical rank data.">

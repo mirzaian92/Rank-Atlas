@@ -34,6 +34,13 @@ export function countMissing(rows: { missing?: boolean }[]): number {
 
 export const HISTORY_SPANS = { "1y": 12, "2y": 24, "5y": 60 } as const;
 /** Organic history is billed per month returned (measured Nov 2026: 24 months = $0.1488). Backlink history is flat ≈ $0.024. */
+/** Month choices offered when loading the Labs traffic/keyword history (billed per month). */
+export const HISTORY_LOAD_MONTHS = [3, 6, 12] as const;
+/** historical_rank_overview: $0.012 per request + $0.0057 per month returned. */
+export function labsHistoryCost(months: number) {
+  return 0.012 + 0.0057 * months;
+}
+
 export function estimateHistoryCost(months: number) {
   return 0.012 + 0.0057 * months + 0.024;
 }

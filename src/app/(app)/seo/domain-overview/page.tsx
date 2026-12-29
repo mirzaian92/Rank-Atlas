@@ -23,7 +23,7 @@ import { Segmented } from "@/components/ui/tabs";
 import { useSearchState } from "@/lib/client/use-search-state";
 import { isGenericDomain } from "@/lib/reports/generic-domains";
 import { fmtCompact, fmtCurrency, fmtDate, fmtNumber, fmtPercent, isPageTarget, parseTarget, pctChange } from "@/lib/utils";
-import { estimateHistoryCost } from "@/lib/reports/history";
+import { HISTORY_LOAD_MONTHS, labsHistoryCost } from "@/lib/reports/history";
 import { LoadOptional } from "@/components/report/load-optional";
 import { PageKeywordsLink } from "@/components/report/page-keywords-link";
 
@@ -48,7 +48,10 @@ function DomainOverviewInner() {
   const range = (get("range") as RangeValue) ?? "1y";
   // Optional, separately billed sections. Stored in the URL so the choice survives reloads and shared links.
   const extra: Record<string, string> = {};
-  if (get("trend") === "1") extra.trend = "1";
+  if (get("trend") === "1") {
+    extra.trend = "1";
+    if (get("months")) extra.months = get("months")!;
+  }
   for (const k of ["anchors", "backlinks", "pages"]) if (get(k) === "1") extra[k] = "1";
   return (
     <ReportView<DomainOverview>
@@ -170,9 +173,8 @@ function Dashboard({ data, meta, range }: { data: DomainOverview; meta: ReportMe
           <LoadOptional
             className="xl:col-span-2"
             title="Traffic & keyword trend"
-            text="Monthly history is billed per month by DataForSEO, so it loads only when you ask. Month-over-month changes on the cards above need it too."
-            cost={estimateHistoryCost(12) - 0.024}
-            onLoad={() => setParams({ trend: "1" }, { replace: true })}
+            text="Monthly history is billed per month by DataForSEO, so it loads only when you ask. Fewer months cost less. Month-over-month changes on the cards above need it too."
+            choices={HISTORY_LOAD_MONTHS.map((m) => ({ label: `${m} months`, cost: labsHistoryCost(m), onLoad: () => setParams({ trend: "1", months: String(m) }, { replace: true }) }))}
           />
         ) : (
           <TrafficTrend series={series} mock={mock} className="xl:col-span-2" />

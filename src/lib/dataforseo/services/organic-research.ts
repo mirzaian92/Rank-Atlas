@@ -49,9 +49,9 @@ async function fetchPageSummary(t: LabsTarget): Promise<LiveResult<OrganicResear
   };
 }
 
-export async function fetchOrganicSummary(t: LabsTarget, opts: { trend?: boolean } = {}): Promise<LiveResult<OrganicResearchSummary>> {
+export async function fetchOrganicSummary(t: LabsTarget, opts: { trend?: boolean; months?: number } = {}): Promise<LiveResult<OrganicResearchSummary>> {
   if (isPageTarget(t.domain)) return fetchPageSummary(t);
-  const [ov, hist] = await Promise.allSettled([getRankOverview(t, tool), opts.trend ? getHistory(t, tool) : Promise.resolve(null)]);
+  const [ov, hist] = await Promise.allSettled([getRankOverview(t, tool), opts.trend ? getHistory(t, tool, opts.months) : Promise.resolve(null)]);
   if (ov.status === "rejected") throw ov.reason;
   const notes: string[] = [];
   const h = hist.status === "fulfilled" ? hist.value : null;
